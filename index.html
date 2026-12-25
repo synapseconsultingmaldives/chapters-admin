@@ -159,25 +159,33 @@ const appPlaces = async () => APP ||= await (await fetch("app_places.json")).jso
 let listState = { status: "all", q: "" };
 async function placesList() {
   setTitle("Places");
-  const bar = $("div", { class: "bar" }), body = $("div", { class: "w" });
+  const bar = $("div", { class: "bar" }), body = $("div", { class: "w" }), count = $("span", { class: "d" });
   const q = $("input", { class: "in", placeholder: "Search by name, city or slug", value: listState.q, style: "max-width:320px" });
-  const sel = $("select", { class: "in", style: "max-width:180px", onchange: e => { listState.status = e.target.value; load(); } }, [["all", "All statuses"], ...Object.entries(STATUS)].map(([v, l]) => $("option", { value: v, selected: v === listState.status }, l)));
-  q.oninput = () => { listState.q = q.value; clearTimeout(q.t); q.t = setTimeout(load, 250); };
-  bar.append(q, sel, $("span", { style: "flex:1" }), $("button", { class: "btn o", onclick: () => location.hash = "places/app" }, "Places already in the app"), $("button", { class: "btn", disabled: !canEdit(), onclick: () => location.hash = "places/new" }, "+ New place"));
+  const sel = $("select", { class: "in", style: "max-width:200px", onchange: e => { listState.status = e.target.value; draw(); } }, [["all", "All places"], ["app", "Only in the app (not managed yet)"], ...Object.entries(STATUS)].map(([v, l]) => $("option", { value: v, selected: v === listState.status }, l)));
+  const ph = $("select", { class: "in", style: "max-width:190px", onchange: e => { listState.photo = e.target.value; draw(); } }, [["any", "Any photo state"], ["has", "Has your photo"], ["none", "No photo of yours"]].map(([v, l]) => $("option", { value: v, selected: v === (listState.photo || "any") }, l)));
+  q.oninput = () => { listState.q = q.value; clearTimeout(q.t); q.t = setTimeout(() => { limit = 100; draw(); }, 200); };
+  bar.append(q, sel, ph, count, $("span", { style: "flex:1" }), $("button", { class: "btn", disabled: !canEdit(), onclick: () => location.hash = "places/new" }, "+ New place"));
   view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "title" }, $("h1", {}, "Places")), bar, body));
-  async function load() {
-    body.replaceChildren($("p", { class: "d" }, "Loading…"));
-    let f = "places?select=id,slug,name,city,country_code,status,updated_at,updated_by&order=updated_at.desc&limit=200";
-    if (listState.status !== "all") f += "&status=eq." + listState.status;
-    const t = listState.q.trim().replace(/[(),*%]/g, "");
-    if (t) f += `&or=(name.ilike.*${encodeURIComponent(t)}*,city.ilike.*${encodeURIComponent(t)}*,slug.ilike.*${encodeURIComponent(t)}*)`;
-    const rows = await rest(f), keys = rows.length ? await rest("own_photos?select=key,path,position&order=position.asc&key=in.(" + rows.map(r => r.slug).join(",") + ")") : [];
+  let all = [], limit = 100;
+  const draw = () => {
+    const t = listState.q.trim().toLowerCase(), st = listState.status, pf = listState.photo || "any";
+    const hits = all.filter(r => (st === "all" || (st === "app" ? !r.managed : r.managed && r.status === st)) && (pf === "any" || (pf === "has") === !!r.cover) && (!t || [r.name, r.city, r.slug].some(x => (x || "").toLowerCase().includes(t))));
+    count.textContent = hits.length + " of " + all.length + " places";
+    const shown = hits.slice(0, limit);
+    body.replaceChildren(shown.length ? $("table", { class: "tbl" }, $("tr", {}, ["", "Place", "Location", "Status", "Changed"].map(h => $("th", {}, h))),
+      shown.map(r => $("tr", { class: "h", onclick: () => location.hash = "places/" + encodeURIComponent(r.slug) }, $("td", { style: "width:70px" }, $("span", { class: "th", style: r.cover ? `background-image:url(${photoUrl(r.cover)})` : "" })), $("td", {}, $("b", {}, r.name)), $("td", {}, r.city || "–"), $("td", {}, r.managed ? $("span", { class: "st " + r.status }, STATUS[r.status]) : $("span", { class: "d" }, "In the app")), $("td", { class: "d" }, r.managed ? ago(r.updated_at) + (r.updated_by ? " by " + r.updated_by.split("@")[0] : "") : "")))) : $("p", { class: "d" }, "Nothing matches."),
+      hits.length > limit && $("div", { style: "margin-top:12px" }, $("button", { class: "btn o", onclick: () => { limit += 200; draw(); } }, "Show more (" + (hits.length - limit) + " left)")));
+  };
+  body.replaceChildren($("p", { class: "d" }, "Loading…"));
+  try {
+    const [rows, cat, keys] = await Promise.all([rest("places?select=id,slug,name,city,country_code,status,updated_at,updated_by&order=updated_at.desc&limit=1000"), appPlaces(), rest("own_photos?select=key,path,position&order=position.asc&limit=2000")]);
     const cover = {}; for (const k of keys) cover[k.key] ||= k.path;
-    body.replaceChildren(rows.length ? $("table", { class: "tbl" }, $("tr", {}, ["", "Place", "Location", "Status", "Changed"].map(h => $("th", {}, h))),
-      rows.map(r => $("tr", { class: "h", onclick: () => location.hash = "places/" + encodeURIComponent(r.slug) }, $("td", { style: "width:70px" }, $("span", { class: "th", style: cover[r.slug] ? `background-image:url(${photoUrl(cover[r.slug])})` : "" })), $("td", {}, $("b", {}, r.name)), $("td", {}, [r.city, r.country_code].filter(Boolean).join(", ") || "–"), $("td", {}, $("span", { class: "st " + r.status }, STATUS[r.status])), $("td", { class: "d" }, ago(r.updated_at) + (r.updated_by ? " by " + r.updated_by.split("@")[0] : "")))))
-      : $("p", { class: "d" }, "No places yet. Add the first one with New place."));
-  }
-  load().catch(e => body.replaceChildren($("div", { class: "msg err" }, e.message)));
+    const mine = new Map(rows.map(r => [r.slug, r]));
+    all = [...rows.map(r => ({ ...r, managed: true, cover: cover[r.slug] })),
+      ...cat.filter(c => !mine.has(c.id)).map(c => ({ slug: c.id, name: c.name, city: titleCase(c.dest), managed: false, cover: cover[c.id] }))];
+    all.sort((a, b) => (b.managed - a.managed) || a.name.localeCompare(b.name));
+    draw();
+  } catch (e) { body.replaceChildren($("div", { class: "msg err" }, e.message)); }
 }
 
 async function placeEditor(slug) {
