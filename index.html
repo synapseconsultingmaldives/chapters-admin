@@ -111,12 +111,12 @@ let role = null;
 const canEdit = () => role === "owner" || role === "editor";
 const NAV = [["overview", "Overview"], ["analytics", "Analytics"],
   ["#", "Business"], ["users", "Users"], ["subscribers", "Subscribers"], ["revenue", "Revenue"], ["plans", "Plans & entitlements"],
-  ["#", "Content"], ["places", "Places"], ["explore", "Explore"], ["placements", "Featured placements"], ["media", "Media"], ["events", "Events & ads"], ["visas", "Visa rules"],
+  ["#", "Content"], ["places", "Places"], ["geo", "Countries & cities"], ["explore", "Explore"], ["placements", "Featured placements"], ["media", "Media"], ["events", "Events & ads"], ["visas", "Visa rules"],
   ["#", "Product"], ["trips", "Trips & bookings"], ["pass", "Passport & rewards"], ["notifications", "Notifications"], ["config", "App configuration"],
   ["#", "Workspace"], ["support", "Support"], ["team", "Team"], ["tasks", "Tasks & approvals"], ["activity", "Activity"],
   ["#", "System"], ["health", "Health & integrations"], ["imports", "Imports & exports"], ["settings", "Settings"]];
 function drawSide(cur) {
-  document.getElementById("side").replaceChildren($("div", { class: "brand" }, $("img", { src: LOGO, alt: "" }), "Chapters"),
+  document.getElementById("side").replaceChildren($("div", { class: "brand" }, $("img", { src: LOGO, alt: "" }), "Chapters Admin"),
     ...NAV.map(([id, l]) => id === "#" ? $("p", { class: "sec" }, l) : $("button", { class: "nav" + (id === cur ? " on" : ""), onclick: () => { location.hash = id; } }, l)));
 }
 function setTitle(name, extra) { document.getElementById("crumb").replaceChildren($("b", {}, name), extra ? " / " + extra : ""); }
@@ -347,6 +347,56 @@ const titleCase = x => x.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase(
 const shell = (title, chip, ...kids) => view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "title" }, $("h1", {}, title), chip && $("span", { class: "chip" }, chip)), ...kids));
 const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "msg err" }, e.message, /not allowed/i.test(e.message) ? " Your role does not allow this page." : " If this says a function or table does not exist, a database update has not been applied yet."))); } };
 
+
+// ---------- Countries, cities and destinations (photos by key) ----------
+const COUNTRIES = {"AF":"Afghanistan","AL":"Albania","DZ":"Algeria","AD":"Andorra","AO":"Angola","AG":"Antigua and Barbuda","AR":"Argentina","AM":"Armenia","AU":"Australia","AT":"Austria","AZ":"Azerbaijan","BS":"Bahamas","BH":"Bahrain","BD":"Bangladesh","BB":"Barbados","BY":"Belarus","BE":"Belgium","BZ":"Belize","BJ":"Benin","BT":"Bhutan","BO":"Bolivia","BA":"Bosnia and Herzegovina","BW":"Botswana","BR":"Brazil","BN":"Brunei","BG":"Bulgaria","BF":"Burkina Faso","BI":"Burundi","CV":"Cabo Verde","KH":"Cambodia","CM":"Cameroon","CA":"Canada","CF":"Central African Republic","TD":"Chad","CL":"Chile","CN":"China","CO":"Colombia","KM":"Comoros","CG":"Congo","CD":"Congo (DRC)","CR":"Costa Rica","CI":"Côte d'Ivoire","HR":"Croatia","CU":"Cuba","CY":"Cyprus","CZ":"Czechia","DK":"Denmark","DJ":"Djibouti","DM":"Dominica","DO":"Dominican Republic","EC":"Ecuador","EG":"Egypt","SV":"El Salvador","GQ":"Equatorial Guinea","ER":"Eritrea","EE":"Estonia","SZ":"Eswatini","ET":"Ethiopia","FJ":"Fiji","FI":"Finland","FR":"France","GA":"Gabon","GM":"Gambia","GE":"Georgia","DE":"Germany","GH":"Ghana","GR":"Greece","GD":"Grenada","GT":"Guatemala","GN":"Guinea","GW":"Guinea-Bissau","GY":"Guyana","HT":"Haiti","VA":"Holy See (Vatican City)","HN":"Honduras","HU":"Hungary","IS":"Iceland","IN":"India","ID":"Indonesia","IR":"Iran","IQ":"Iraq","IE":"Ireland","IL":"Israel","IT":"Italy","JM":"Jamaica","JP":"Japan","JO":"Jordan","KZ":"Kazakhstan","KE":"Kenya","KI":"Kiribati","KW":"Kuwait","KG":"Kyrgyzstan","LA":"Laos","LV":"Latvia","LB":"Lebanon","LS":"Lesotho","LR":"Liberia","LY":"Libya","LI":"Liechtenstein","LT":"Lithuania","LU":"Luxembourg","MG":"Madagascar","MW":"Malawi","MY":"Malaysia","MV":"Maldives","ML":"Mali","MT":"Malta","MH":"Marshall Islands","MR":"Mauritania","MU":"Mauritius","MX":"Mexico","FM":"Micronesia","MD":"Moldova","MC":"Monaco","MN":"Mongolia","ME":"Montenegro","MA":"Morocco","MZ":"Mozambique","MM":"Myanmar","NA":"Namibia","NR":"Nauru","NP":"Nepal","NL":"Netherlands","NZ":"New Zealand","NI":"Nicaragua","NE":"Niger","NG":"Nigeria","KP":"North Korea","MK":"North Macedonia","NO":"Norway","OM":"Oman","PK":"Pakistan","PW":"Palau","PS":"Palestine","PA":"Panama","PG":"Papua New Guinea","PY":"Paraguay","PE":"Peru","PH":"Philippines","PL":"Poland","PT":"Portugal","QA":"Qatar","RO":"Romania","RU":"Russia","RW":"Rwanda","KN":"Saint Kitts and Nevis","LC":"Saint Lucia","VC":"Saint Vincent and the Grenadines","WS":"Samoa","SM":"San Marino","ST":"São Tomé and Príncipe","SA":"Saudi Arabia","SN":"Senegal","RS":"Serbia","SC":"Seychelles","SL":"Sierra Leone","SG":"Singapore","SK":"Slovakia","SI":"Slovenia","SB":"Solomon Islands","SO":"Somalia","ZA":"South Africa","KR":"South Korea","SS":"South Sudan","ES":"Spain","LK":"Sri Lanka","SD":"Sudan","SR":"Suriname","SE":"Sweden","CH":"Switzerland","SY":"Syria","TJ":"Tajikistan","TZ":"Tanzania","TH":"Thailand","TL":"Timor-Leste","TG":"Togo","TO":"Tonga","TT":"Trinidad and Tobago","TN":"Tunisia","TR":"Türkiye","TM":"Turkmenistan","TV":"Tuvalu","UG":"Uganda","UA":"Ukraine","AE":"United Arab Emirates","GB":"United Kingdom","US":"United States","UY":"Uruguay","UZ":"Uzbekistan","VU":"Vanuatu","VE":"Venezuela","VN":"Vietnam","YE":"Yemen","ZM":"Zambia","ZW":"Zimbabwe"};
+let GEO = null, geoTab = "country";
+const geoCities = async () => GEO ||= await (await fetch("geo.json")).json();
+const cname = c => COUNTRIES[c] || c;
+const geoTitle = k => k.startsWith("country:") ? cname(k.slice(8)) : k.startsWith("city:") ? k.slice(5).split("|").reverse().join(", ").replace(/^(.*), ([A-Z]{2})$/, (_, a, c) => a + ", " + cname(c)) : titleCase(k);
+async function geo(sub) {
+  if (sub) return geoEditor(sub);
+  setTitle("Countries & cities"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const counts = {}; for (const r of await rest("own_photos?select=key&limit=5000")) counts[r.key] = (counts[r.key] || 0) + 1;
+  const body = $("div", { class: "w" });
+  const open = k => location.hash = "geo/" + encodeURIComponent(k);
+  const row = (label, key) => $("div", { class: "row h", style: "cursor:pointer", onclick: () => open(key) }, $("b", {}, label), counts[key] ? $("span", { class: "chip" }, counts[key] + (counts[key] === 1 ? " photo" : " photos")) : $("span", { class: "d" }, "No photo of yours"), $("span", { class: "n d", style: "font-weight:400" }, "Open"));
+  const tabs = $("div", { class: "bar" }, [["country", "Countries"], ["city", "Cities"], ["dest", "Destinations"]].map(([k, l]) => $("button", { class: "btn" + (k === geoTab ? "" : " o"), onclick: () => { geoTab = k; geo(); } }, l)));
+  const q = $("input", { class: "in", placeholder: "Search", style: "max-width:300px" }), list = $("div");
+  const cc = $("select", { class: "in", style: "max-width:240px" }, Object.keys(COUNTRIES).sort((a, b) => cname(a).localeCompare(cname(b))).map(c => $("option", { value: c, selected: c === (geoCC || "FR") }, cname(c))));
+  const fill = async () => {
+    const t = q.value.trim().toLowerCase();
+    if (geoTab === "country") list.replaceChildren(...Object.keys(COUNTRIES).filter(c => cname(c).toLowerCase().includes(t)).sort((a, b) => (!!counts["country:" + b] - !!counts["country:" + a]) || cname(a).localeCompare(cname(b))).map(c => row(cname(c), "country:" + c)));
+    else if (geoTab === "dest") { const ds = [...new Set((await appPlaces()).map(x => x.dest))].filter(d => d.includes(t) || titleCase(d).toLowerCase().includes(t)).sort(); list.replaceChildren(...ds.map(d => row(titleCase(d), d))); }
+    else {
+      geoCC = cc.value; const have = Object.keys(counts).filter(k => k.startsWith("city:" + cc.value + "|")).map(k => k.split("|")[1]), pool = [...new Set([...have, ...((await geoCities())[cc.value] || [])])];
+      const hits = pool.filter(n => !t || n.toLowerCase().includes(t)).sort((a, b) => (!!counts["city:" + cc.value + "|" + b] - !!counts["city:" + cc.value + "|" + a])).slice(0, 80);
+      const nodes = hits.map(n => row(n, "city:" + cc.value + "|" + n));
+      if (t && q.value.trim().length >= 2 && !pool.some(n => n.toLowerCase() === t)) nodes.push($("div", { class: "row h", style: "cursor:pointer", onclick: () => open("city:" + cc.value + "|" + q.value.trim()) }, "Use “" + q.value.trim() + "” as typed"));
+      list.replaceChildren(...(nodes.length ? nodes : [empty("No match.")]));
+    }
+  };
+  q.oninput = () => { clearTimeout(q.t); q.t = setTimeout(fill, 150); }; cc.onchange = fill;
+  body.append($("p", { class: "d", style: "margin-bottom:10px" }, geoTab === "city" ? "Pick the country, then the city. The app matches the city by this exact spelling." : geoTab === "dest" ? "Destinations are the places on Explore, such as Paris or Tokyo." : "Your photo for a whole country. It is used before the stock picture."), $("div", { class: "bar" }, ...(geoTab === "city" ? [cc] : []), q), list);
+  shell("Countries & cities", "Live data", tabs, body); fill();
+}
+let geoCC = null;
+async function geoEditor(key) {
+  setTitle("Countries & cities", geoTitle(key));
+  const photos = $("div", { class: "w" }), msg = $("div", { class: "msg", hidden: true });
+  const flash = (t, c = "") => { msg.hidden = false; msg.className = "msg " + c; msg.textContent = t; };
+  async function draw() {
+    const rows = await rest("own_photos?select=*&key=eq." + encodeURIComponent(key) + "&order=position.asc");
+    const file = $("input", { type: "file", accept: "image/*", multiple: true, hidden: true }), drop = $("div", { class: "drop" }, canEdit() ? ["Drop photos here or ", $("button", { class: "btn", onclick: () => file.click() }, "choose photos")] : "Photos can be changed by owners and editors.", $("div", { class: "d", style: "margin-top:6px" }, "Resized to 1600 px here. The first photo is the one the app shows."));
+    const up = async fs => { for (const f of fs) { if (!f.type.startsWith("image/")) continue; flash("Uploading " + f.name + "…"); try { const blob = await shrink(f), path = "place/" + crypto.randomUUID() + ".jpg"; await api("/storage/v1/object/own-photos/" + path, { method: "POST", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob }); await rest("own_photos", { method: "POST", body: JSON.stringify({ key, path, position: rows.length ? Math.max(...rows.map(r => r.position)) + 1 : 0 }) }); rows.push({ path, position: 99 }); } catch (e) { flash("Upload failed: " + e.message, "err"); return; } } await draw(); flash("Photos saved.", "ok"); };
+    file.onchange = () => up([...file.files]);
+    if (canEdit()) { drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); }; drop.ondragleave = () => drop.classList.remove("over"); drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); up([...e.dataTransfer.files]); }; }
+    photos.replaceChildren($("h2", {}, "Photos"), $("div", { style: "margin-top:10px" }, drop), file, rows.length ? $("div", { class: "photos" }, rows.map((r, i) => $("div", { class: "ph" + (i ? "" : " cv") }, $("img", { src: photoUrl(r.path), alt: "", loading: "lazy" }), canEdit() && $("div", {}, i ? $("button", { class: "btn o", style: "padding:3px 8px", onclick: async () => { try { await rest("own_photos?id=eq." + r.id, { method: "PATCH", body: JSON.stringify({ position: rows[0].position - 1 }) }); draw(); } catch (e) { flash(e.message, "err"); } } }, "Make cover") : $("span", { class: "d" }, "Cover"), $("button", { class: "btn o", style: "padding:3px 8px", onclick: () => photoTool(r, rows, t => { flash(t, "ok"); draw(); }) }, "Reframe / delete"))))) : empty("No photo of yours yet. The app uses its stock picture."));
+  }
+  shell(geoTitle(key), key.startsWith("country:") ? "Country" : key.startsWith("city:") ? "City" : "Destination", $("div", { class: "bar" }, $("button", { class: "btn o", onclick: () => location.hash = "geo" }, "← Countries & cities")), msg, photos);
+  draw().catch(e => flash(e.message, "err"));
+}
+
 // ---------- Users ----------
 const users = guard(async () => {
   setTitle("Users"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
@@ -463,7 +513,7 @@ const NEEDS = {
   settings: ["Settings", "Environment, reporting currency and time zone.", ["Everything is on one live database today, with no separate test copy"]]
 };
 const needs = id => { const [t, d, l] = NEEDS[id]; setTitle(t); shell(t, "Not connected", $("div", { class: "w" }, $("p", {}, d), $("p", { class: "k", style: "margin-top:14px" }, "What it needs"), $("ul", { class: "ul" }, l.map(x => $("li", {}, x))))); };
-const PAGES = { users, events, explore, media, team, visas, health };
+const PAGES = { geo, users, events, explore, media, team, visas, health };
 
 // ---------- router ----------
 async function route() {
@@ -474,7 +524,7 @@ async function route() {
     role ||= await rpc("my_admin_role");
     if (!role) { drawSide(""); setTitle("Not allowed"); view.replaceChildren($("div", { class: "login" }, $("div", { class: "w" }, $("h1", {}, "Not allowed"), $("p", {}, "This email is signed in but is not on the Chapters team.")))); return; }
     const [id0, sub0] = (location.hash.slice(1) || "overview").split("/"), sub = sub0 && decodeURIComponent(sub0), id = ({ visa: "visas" }[id0] || id0); drawSide(id);
-    if (id === "overview") await overview(); else if (id === "places") await (sub === "app" ? appCatalog() : sub ? placeEditor(sub) : placesList()); else if (id === "activity") await activity(); else if (PAGES[id]) await PAGES[id](); else if (NEEDS[id]) needs(id); else await overview();
+    if (id === "overview") await overview(); else if (id === "places") await (sub === "app" ? appCatalog() : sub ? placeEditor(sub) : placesList()); else if (id === "activity") await activity(); else if (PAGES[id]) await PAGES[id](sub); else if (NEEDS[id]) needs(id); else await overview();
   } catch (e) { role = null; if (/JWT|Signed out/i.test(e.message)) { save(null); return signIn(e.message); } view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "msg err" }, e.message, " If this says a function or table does not exist, the database update (migration 0007) has not been applied yet."))); }
 }
 addEventListener("hashchange", route);
