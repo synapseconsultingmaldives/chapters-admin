@@ -20,6 +20,9 @@ main{flex:1;min-width:0;display:flex;flex-direction:column}
 .pill{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:5px 12px;color:var(--t2);font-size:13px}
 #view{flex:1;overflow:auto;padding:24px 28px}.wrap{max-width:1180px;margin:auto}
 .ul{margin:8px 0 0 18px;display:grid;gap:6px;color:var(--t2)}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.62);display:grid;place-items:center;z-index:50;padding:20px}.dlg{background:var(--pane);border:1px solid var(--line2);border-radius:16px;padding:20px;width:min(760px,100%);max-height:96vh;overflow:auto}
+.frame{position:relative;margin:12px auto;background:#000;overflow:hidden;border-radius:10px;touch-action:none;cursor:grab;max-width:100%}.frame img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none}
+.seg{display:inline-flex;gap:6px}.seg .btn.on{background:var(--o);color:#fff}
 .title{display:flex;align-items:center;gap:14px;margin-bottom:18px}.chip{font-size:12px;border:1px solid var(--line);background:var(--chip);border-radius:8px;padding:3px 10px;color:var(--t2)}
 .btn{background:var(--o);color:#fff;border-radius:10px;padding:8px 16px;font-weight:650}.btn.o{background:transparent;border:1px solid var(--line2);color:var(--t)}.btn.s{background:var(--t);color:var(--bg)}.btn:disabled{opacity:.45;cursor:default}.btn.d{color:var(--r)}
 .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;margin-bottom:14px}.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
@@ -92,6 +95,13 @@ async function fromLink() {
   const r = await fetch(URL_ + "/auth/v1/user", { headers: { apikey: ANON, Authorization: "Bearer " + h.get("access_token") } });
   if (!r.ok) return;
   save({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_at: Number(h.get("expires_at")) || Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600), user: await r.json() });
+  // If the Mac app is running, hand the sign-in to its window (the email link opens in the browser).
+  if (location.hostname === "localhost" && !window.chaptersApp) {
+    try {
+      const k = await fetch("/handoff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(session) });
+      if (k.ok) { save(null); document.body.replaceChildren(Object.assign(document.createElement("p"), { textContent: "Signed in. You can close this tab and go back to the Chapters Admin app.", style: "font:16px system-ui;padding:40px" })); }
+    } catch (e) { /* no app running: keep the browser sign-in */ }
+  }
 }
 
 // ---------- shell ----------
@@ -229,7 +239,7 @@ async function placeEditor(slug) {
     const file = $("input", { type: "file", accept: "image/*", multiple: true, hidden: true }), drop = $("div", { class: "drop" }, canEdit() ? ["Drop photos here or ", $("button", { class: "btn", onclick: () => file.click() }, "choose photos")] : "Photos can be changed by owners and editors.", $("div", { class: "d", style: "margin-top:6px" }, "Resized to 1600 px here. The first photo is the cover."));
     const up = async fs => { for (const f of fs) { if (!f.type.startsWith("image/")) continue; flash("Uploading " + f.name + "…"); try { const blob = await shrink(f), path = "place/" + crypto.randomUUID() + ".jpg"; await api("/storage/v1/object/own-photos/" + path, { method: "POST", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob }); await rest("own_photos", { method: "POST", body: JSON.stringify({ key: row.slug, path, position: rows.length ? Math.max(...rows.map(r => r.position)) + 1 : 0 }) }); rows.push({ path, position: 99 }); } catch (e) { flash("Upload failed: " + e.message, "err"); break; } } await drawPhotos(); flash("Photos saved.", "ok"); };
     file.onchange = () => up([...file.files]); if (canEdit()) { drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); }; drop.ondragleave = () => drop.classList.remove("over"); drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); up([...e.dataTransfer.files]); }; }
-    photos.replaceChildren($("h2", {}, "Photos"), $("div", { style: "margin-top:10px" }, drop), file, $("div", { class: "photos" }, rows.map((r, i) => $("div", { class: "ph" + (i ? "" : " cv") }, $("img", { src: photoUrl(r.path), alt: "", loading: "lazy" }), canEdit() && $("div", {}, i ? $("button", { class: "btn o", style: "padding:3px 8px", onclick: async () => { await rest("own_photos?id=eq." + r.id, { method: "PATCH", body: JSON.stringify({ position: rows[0].position - 1 }) }); drawPhotos(); } }, "Make cover") : $("span", { class: "d" }, "Cover"), $("button", { class: "btn o d", style: "padding:3px 8px", onclick: async () => { if (!confirm("Delete this photo?")) return; await api("/storage/v1/object/own-photos/" + r.path, { method: "DELETE" }); await rest("own_photos?id=eq." + r.id, { method: "DELETE" }); drawPhotos(); } }, "Delete"))))));
+    photos.replaceChildren($("h2", {}, "Photos"), $("div", { style: "margin-top:10px" }, drop), file, $("div", { class: "photos" }, rows.map((r, i) => $("div", { class: "ph" + (i ? "" : " cv") }, $("img", { src: photoUrl(r.path), alt: "", loading: "lazy" }), canEdit() && $("div", {}, i ? $("button", { class: "btn o", style: "padding:3px 8px", onclick: async () => { try { await rest("own_photos?id=eq." + r.id, { method: "PATCH", body: JSON.stringify({ position: rows[0].position - 1 }) }); drawPhotos(); } catch (e) { flash(e.message, "err"); } } }, "Make cover") : $("span", { class: "d" }, "Cover"), $("button", { class: "btn o", style: "padding:3px 8px", onclick: () => photoTool(r, rows, t => { flash(t, "ok"); drawPhotos(); }) }, "Reframe / delete"))))));
   }
   view.replaceChildren($("div", { class: "wrap" },
     $("div", { class: "title" }, $("button", { class: "btn o", onclick: () => location.hash = "places" }, "← Places"), $("h1", {}, isNew ? "New place" : "Edit place"), stat, $("span", { style: "flex:1" }), actions),
@@ -246,6 +256,52 @@ async function placeEditor(slug) {
       $("div", { class: "c5" }, $("div", { class: "w" }, $("h2", { style: "font-style:italic;margin-bottom:12px" }, "In-app preview"), preview, $("p", { class: "d", style: "margin-top:10px" }, "Approximate. The app's own card layout decides the final look."))))));
   head(); draw(); drawPhotos().catch(e => flash(e.message, "err"));
 }
+// ---------- photo tool: reframe, make cover, delete ----------
+function photoTool(r, rows, done) {
+  const RATIOS = [["Wide 4:3", 4 / 3], ["Tall 3:4", 3 / 4], ["Square", 1], ["Banner 16:9", 16 / 9]];
+  let ratio = RATIOS[0][1], img = null, nat = { w: 1, h: 1 }, scale = 1, minScale = 1, ox = 0, oy = 0;
+  const msg = $("div", { class: "msg", hidden: true }), close = () => mask.remove();
+  const say = (t, c = "") => { msg.hidden = false; msg.className = "msg " + c; msg.textContent = t; };
+  const frame = $("div", { class: "frame" }), zoom = $("input", { type: "range", min: "100", max: "400", value: "100", style: "width:100%" });
+  const FW = () => Math.min(560, window.innerWidth - 120), FH = () => Math.round(FW() / ratio);
+  const place = () => {
+    const w = nat.w * scale, h = nat.h * scale, fw = FW(), fh = FH();
+    ox = Math.min(0, Math.max(fw - w, ox)); oy = Math.min(0, Math.max(fh - h, oy));
+    img.style.cssText = `width:${w}px;height:${h}px;left:${ox}px;top:${oy}px`;
+  };
+  const fit = () => { const fw = FW(), fh = FH(); frame.style.width = fw + "px"; frame.style.height = fh + "px"; minScale = Math.max(fw / nat.w, fh / nat.h); scale = minScale * zoom.value / 100; ox = (fw - nat.w * scale) / 2; oy = (fh - nat.h * scale) / 2; place(); };
+  zoom.oninput = () => { const fw = FW(), fh = FH(), cx = (fw / 2 - ox) / scale, cy = (fh / 2 - oy) / scale; scale = minScale * zoom.value / 100; ox = fw / 2 - cx * scale; oy = fh / 2 - cy * scale; place(); };
+  let drag = null;
+  frame.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, ox, oy }; frame.setPointerCapture(e.pointerId); frame.style.cursor = "grabbing"; };
+  frame.onpointermove = e => { if (!drag) return; ox = drag.ox + e.clientX - drag.x; oy = drag.oy + e.clientY - drag.y; place(); };
+  frame.onpointerup = () => { drag = null; frame.style.cursor = "grab"; };
+  const seg = $("div", { class: "seg" }, RATIOS.map(([l, v]) => { const b = $("button", { class: "btn o" + (v === ratio ? " on" : ""), onclick: () => { ratio = v; seg.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); fit(); } }, l); return b; }));
+  const save = async () => {
+    try {
+      say("Saving…");
+      const fw = FW(), fh = FH(), sx = -ox / scale, sy = -oy / scale, sw = fw / scale, sh = fh / scale, k = Math.min(1, 1600 / Math.max(sw, sh));
+      const c = document.createElement("canvas"); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+      c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.88)), path = "place/" + crypto.randomUUID() + ".jpg";
+      await api("/storage/v1/object/own-photos/" + path, { method: "POST", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob });
+      await rest("own_photos", { method: "POST", body: JSON.stringify({ key: r.key, path, position: r.position, label: r.label || null, credit: r.credit || null }) });
+      await remove(true); close(); done("Reframed.");
+    } catch (e) { say("Could not save: " + e.message, "err"); }
+  };
+  const remove = async quiet => {
+    await rest("own_photos?id=eq." + r.id, { method: "DELETE" });
+    try { await api("/storage/v1/object/own-photos/" + r.path, { method: "DELETE" }); } catch (e) { if (!quiet) console.warn("file left in storage", e.message); }
+  };
+  const del = async () => { if (!confirm("Delete this photo? The app goes back to its other pictures for this place.")) return; try { await remove(); close(); done("Photo deleted."); } catch (e) { say("Could not delete: " + e.message, "err"); } };
+  const mask = $("div", { class: "mask", onclick: e => e.target === mask && close() }, $("div", { class: "dlg" },
+    $("div", { class: "bar", style: "align-items:center" }, $("h2", { style: "flex:1" }, "Photo"), $("button", { class: "btn o", onclick: close }, "Close")),
+    msg, $("p", { class: "d" }, "Drag the picture to move it and use the slider to zoom. Saving makes a new cropped copy and replaces this one."),
+    seg, frame, $("div", { style: "max-width:560px;margin:0 auto" }, $("div", { class: "d" }, "Zoom"), zoom),
+    $("div", { class: "bar", style: "margin-top:14px;justify-content:space-between" }, $("button", { class: "btn o d", onclick: del }, "Delete photo"), $("button", { class: "btn", onclick: save }, "Save new framing"))));
+  document.body.append(mask);
+  fetch(photoUrl(r.path)).then(x => x.blob()).then(b => { img = new Image(); img.onload = () => { nat = { w: img.naturalWidth, h: img.naturalHeight }; frame.replaceChildren(img); fit(); }; img.src = URL.createObjectURL(b); }).catch(e => say("Could not load the photo: " + e.message, "err"));
+}
+
 async function shrink(file) {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
