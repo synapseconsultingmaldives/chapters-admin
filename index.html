@@ -400,6 +400,41 @@ async function geoEditor(key) {
   draw().catch(e => flash(e.message, "err"));
 }
 
+// ---------- Subscribers and Revenue (from the purchases table) ----------
+const PRICES = { plus_monthly: 4.99, plus_yearly: 39.99, trip_pass: 7.99 }, PLAN = { plus_monthly: "Pro monthly", plus_yearly: "Pro yearly", trip_pass: "Trip Pass" };
+async function loadPurchases() {
+  let envKnown = true, rows;
+  try { rows = await rest("purchases?select=id,user_id,product,store,trip_id,starts_at,expires_at,revoked_at,created_at,environment&order=created_at.desc&limit=2000"); }
+  catch (e) { envKnown = false; rows = await rest("purchases?select=id,user_id,product,store,trip_id,starts_at,expires_at,revoked_at,created_at&order=created_at.desc&limit=2000"); }
+  const now = Date.now();
+  for (const r of rows) {
+    r.sandbox = envKnown ? String(r.environment || "").toLowerCase() === "sandbox" : null;
+    r.state = r.revoked_at ? "Refunded" : r.product === "trip_pass" ? "Paid" : (!r.expires_at || new Date(r.expires_at) > now) ? "Active" : "Ended";
+  }
+  return { rows, envKnown };
+}
+const envNote = envKnown => $("div", { class: "msg" }, envKnown ? "Test purchases from Apple's and Google's sandbox are marked Test and left out of every total." : "The purchases table does not yet say which purchases are tests, so test and real purchases are mixed here and no money totals are shown. This needs a small database change, which will be asked for first.");
+const subscribers = guard(async () => {
+  setTitle("Subscribers"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const { rows, envKnown } = await loadPurchases(), real = rows.filter(r => r.sandbox !== true);
+  const k = (t, v, d) => $("div", { class: "w c3" }, $("div", { class: "k" }, t), $("div", { class: "big" }, fmt(v)), $("div", { class: "d" }, d));
+  const subs = real.filter(r => r.product !== "trip_pass");
+  shell("Subscribers", "Live data", envNote(envKnown),
+    $("div", { class: "grid", style: "margin:14px 0" }, k("Active subscribers", subs.filter(r => r.state === "Active").length, "Pro monthly and yearly, paid up"), k("Trip Passes sold", real.filter(r => r.product === "trip_pass" && r.state === "Paid").length, "One trip each"), k("Ended", subs.filter(r => r.state === "Ended").length, "Subscription ran out"), k("Refunded", real.filter(r => r.state === "Refunded").length, "Access taken back")),
+    $("div", { class: "w" }, rows.length ? $("table", { class: "tbl" }, $("tr", {}, ["Account", "Plan", "Store", "Started", "Ends", "Status", ""].map(h => $("th", {}, h))),
+      rows.map(r => $("tr", {}, $("td", { class: "d" }, "…" + r.user_id.slice(-6)), $("td", {}, PLAN[r.product] || r.product), $("td", {}, r.store), $("td", { class: "d" }, dateStr((r.starts_at || "").slice(0, 10))), $("td", { class: "d" }, r.expires_at ? dateStr(r.expires_at.slice(0, 10)) : "—"), $("td", {}, $("span", { class: "st " + (r.state === "Active" || r.state === "Paid" ? "published" : r.state === "Refunded" ? "archived" : "") }, r.state)), $("td", {}, r.sandbox ? $("span", { class: "chip" }, "Test") : null)))) : empty("No purchases yet. They appear here after the first purchase, including test purchases once the app is on sale."),
+      $("p", { class: "d", style: "margin-top:10px" }, "Accounts are shown by the last characters of their id, so no email is exposed here. A renewal keeps the same row.")));
+});
+const revenue = guard(async () => {
+  setTitle("Revenue"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const { rows, envKnown } = await loadPurchases(), real = rows.filter(r => r.sandbox !== true), active = p => real.filter(r => r.product === p && r.state === "Active").length;
+  const k = (t, v, d) => $("div", { class: "w c4" }, $("div", { class: "k" }, t), $("div", { class: "big" }, v), $("div", { class: "d" }, d));
+  const mrr = active("plus_monthly") * PRICES.plus_monthly + active("plus_yearly") * PRICES.plus_yearly / 12, passes = real.filter(r => r.product === "trip_pass" && r.state === "Paid").length;
+  shell("Revenue", "Estimate", envNote(envKnown),
+    envKnown ? $("div", { class: "grid", style: "margin:14px 0" }, k("Monthly recurring (estimate)", money(mrr), "Active Pro plans at list price, before Apple's and Google's cut"), k("Trip Passes", money(passes * PRICES.trip_pass), passes + " sold at list price, all time"), k("Active Pro plans", active("plus_monthly") + active("plus_yearly"), active("plus_monthly") + " monthly, " + active("plus_yearly") + " yearly")) : $("div", { class: "w", style: "margin:14px 0" }, empty("Money totals appear once test and real purchases can be told apart.")),
+    $("div", { class: "w" }, $("p", {}, "These are estimates from list prices ($4.99, $39.99, $7.99), not what the stores pay out. They do not include renewals, local prices or store fees."), $("p", { class: "d", style: "margin-top:8px" }, "For exact revenue, proceeds and trials, use RevenueCat's dashboard and the stores' sales reports.")));
+});
+
 // ---------- Users ----------
 const users = guard(async () => {
   setTitle("Users"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
@@ -539,7 +574,7 @@ const NEEDS = {
   settings: ["Settings", "Environment, reporting currency and time zone.", ["Everything is on one live database today, with no separate test copy"]]
 };
 const needs = id => { const [t, d, l] = NEEDS[id]; setTitle(t); shell(t, "Not connected", $("div", { class: "w" }, $("p", {}, d), $("p", { class: "k", style: "margin-top:14px" }, "What it needs"), $("ul", { class: "ul" }, l.map(x => $("li", {}, x))))); };
-const PAGES = { geo, users, events, explore, media, team, visas, health };
+const PAGES = { subscribers, revenue, geo, users, events, explore, media, team, visas, health };
 
 // ---------- router ----------
 async function route() {
