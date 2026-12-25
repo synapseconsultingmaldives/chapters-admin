@@ -66,7 +66,10 @@ document.getElementById("env").textContent = "Live data";
 
 // ---------- session (same sign-in link as the photo admin) ----------
 let session = JSON.parse(localStorage.getItem("chapters-admin") || "null");
-const save = s => { session = s; s ? localStorage.setItem("chapters-admin", JSON.stringify(s)) : localStorage.removeItem("chapters-admin"); };
+const KEEP_DAYS = 14;
+const save = s => { session = s; s ? localStorage.setItem("chapters-admin", JSON.stringify(s)) : localStorage.removeItem("chapters-admin"); try { window.chaptersApp?.saveSession(s); } catch (e) { /* not the Mac app */ } };
+// Stay signed in for 14 days from the sign-in, then ask again.
+if (session) { if (!session.signed_in_at) session.signed_in_at = Date.now(); if (Date.now() - session.signed_in_at > KEEP_DAYS * 864e5) session = null; save(session); }
 async function auth(path, body) {
   const r = await fetch(URL_ + "/auth/v1/" + path + (path === "otp" && location.hostname !== "localhost" ? "?redirect_to=" + encodeURIComponent(location.origin + location.pathname) : ""), { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -76,7 +79,7 @@ async function auth(path, body) {
 async function token() {
   if (!session) throw new Error("Signed out");
   if (session.expires_at * 1000 - Date.now() < 60000) {
-    try { save(await auth("token?grant_type=refresh_token", { refresh_token: session.refresh_token })); } catch (e) { save(null); location.reload(); throw e; }
+    try { save({ ...(await auth("token?grant_type=refresh_token", { refresh_token: session.refresh_token })), signed_in_at: session.signed_in_at }); } catch (e) { if (e instanceof TypeError) throw new Error("No connection. Try again when you are online."); save(null); location.reload(); throw e; }
   }
   return session.access_token;
 }
@@ -96,7 +99,7 @@ async function fromLink() {
   history.replaceState(null, "", location.pathname);
   const r = await fetch(URL_ + "/auth/v1/user", { headers: { apikey: ANON, Authorization: "Bearer " + h.get("access_token") } });
   if (!r.ok) return;
-  save({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_at: Number(h.get("expires_at")) || Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600), user: await r.json() });
+  save({ signed_in_at: Date.now(), access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_at: Number(h.get("expires_at")) || Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600), user: await r.json() });
   // If the Mac app is running, hand the sign-in to its window (the email link opens in the browser).
   if (location.hostname === "localhost" && !window.chaptersApp) {
     try {
@@ -409,30 +412,51 @@ const users = guard(async () => {
         rows.map(r => $("tr", {}, $("td", {}, r.is_guest ? "Guest" : r.masked_email || "—"), $("td", {}, r.provider), $("td", {}, r.trips), $("td", { class: "d" }, ago(r.joined)), $("td", { class: "d" }, r.last_seen ? ago(r.last_seen) : "—")))) : empty("No accounts yet.")));
 });
 
+// A card to add, reorder, reframe and delete the photos kept under one key.
+function photoCard(key, hint) {
+  const box = $("div", { class: "w", style: "margin-bottom:14px" }), msg = $("div", { class: "msg", hidden: true });
+  const flash = (t, c = "") => { msg.hidden = false; msg.className = "msg " + c; msg.textContent = t; };
+  async function draw() {
+    const rows = await rest("own_photos?select=*&key=eq." + encodeURIComponent(key) + "&order=position.asc");
+    const file = $("input", { type: "file", accept: "image/*", multiple: true, hidden: true }), drop = $("div", { class: "drop" }, canEdit() ? ["Drop photos here or ", $("button", { class: "btn", onclick: () => file.click() }, "choose photos")] : "Photos can be changed by owners and editors.", $("div", { class: "d", style: "margin-top:6px" }, hint));
+    const up = async fs => { for (const f of fs) { if (!f.type.startsWith("image/")) continue; flash("Uploading " + f.name + "…"); try { const blob = await shrink(f), path = "place/" + crypto.randomUUID() + ".jpg"; await api("/storage/v1/object/own-photos/" + path, { method: "POST", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob }); await rest("own_photos", { method: "POST", body: JSON.stringify({ key, path, position: rows.length ? Math.max(...rows.map(r => r.position)) + 1 : 0 }) }); rows.push({ path, position: 99 }); } catch (e) { flash("Upload failed: " + e.message, "err"); return; } } await draw(); flash("Photos saved.", "ok"); };
+    file.onchange = () => up([...file.files]);
+    if (canEdit()) { drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); }; drop.ondragleave = () => drop.classList.remove("over"); drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); up([...e.dataTransfer.files]); }; }
+    box.replaceChildren($("h2", {}, "Photos"), msg, $("div", { style: "margin-top:10px" }, drop), file, rows.length ? $("div", { class: "photos" }, rows.map((r, i) => $("div", { class: "ph" + (i ? "" : " cv") }, $("img", { src: photoUrl(r.path), alt: "", loading: "lazy" }), canEdit() && $("div", {}, i ? $("button", { class: "btn o", style: "padding:3px 8px", onclick: async () => { try { await rest("own_photos?id=eq." + r.id, { method: "PATCH", body: JSON.stringify({ position: rows[0].position - 1 }) }); draw(); } catch (e) { flash(e.message, "err"); } } }, "Make cover") : $("span", { class: "d" }, "Cover"), $("button", { class: "btn o", style: "padding:3px 8px", onclick: () => photoTool(r, rows, t => { flash(t, "ok"); draw(); }) }, "Reframe / delete"))))) : empty("No photo yet."));
+  }
+  draw().catch(e => flash(e.message, "err"));
+  return box;
+}
+
 // ---------- Events & ads ----------
-const events = guard(async () => {
+const events = guard(async (openId) => {
   setTitle("Events & ads"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
   const [rows, deals] = await Promise.all([rest("events?select=*&order=starts_on.desc&limit=200"), rest("event_deals?select=*")]);
   const deal = Object.fromEntries(deals.map(d => [d.event_id, d]));
+  const st = {}; let statsOk = true;
+  try { for (const r of await rest("event_stats?select=event_id,views,taps&limit=10000")) { const x = st[r.event_id] ||= { views: 0, taps: 0 }; x.views += r.views; x.taps += r.taps; } } catch (e) { statsOk = false; }
+  const thumbs = {};
+  try { for (const r of await rest("own_photos?select=key,path,position&key=like.event/*&order=position.asc&limit=1000")) thumbs[r.key.slice(6)] ||= r.path; } catch (e) { /* no pictures yet */ }
   const form = $("div", { class: "w", hidden: true });
   const open = (e = null) => {
     const d = e ? deal[e.id] || {} : {}, v = k => e?.[k] ?? "", mk = (k, extra = {}) => $("input", { class: "in", value: v(k), ...extra });
-    const title = mk("title", { maxlength: 120 }), city = mk("city", { maxlength: 80 }), cc = mk("country_code", { maxlength: 2, placeholder: "JP" }), from = mk("starts_on", { type: "date" }), to = mk("ends_on", { type: "date" }), url = mk("ticket_url", { placeholder: "https://…" }), label = mk("sponsor_label", { placeholder: "Shown on the card, e.g. Kyoto Tourism" });
+    const summ = mk("summary", { maxlength: 300 }), title = mk("title", { maxlength: 120 }), city = mk("city", { maxlength: 80 }), cc = mk("country_code", { maxlength: 2, placeholder: "JP" }), from = mk("starts_on", { type: "date" }), to = mk("ends_on", { type: "date" }), url = mk("ticket_url", { placeholder: "https://…" }), label = mk("sponsor_label", { placeholder: "Shown on the card, e.g. Kyoto Tourism" });
     const kind = $("select", { class: "in" }, ["public", "sponsored"].map(k => $("option", { value: k, selected: v("kind") === k }, k === "public" ? "Public event" : "Sponsored"))), status = $("select", { class: "in" }, [["draft", "Draft"], ["published", "Published"], ["ended", "Ended"]].map(([k, l]) => $("option", { value: k, selected: (v("status") || "draft") === k }, l)));
     const sponsor = $("input", { class: "in", value: d.sponsor || "" }), fee = $("input", { class: "in", type: "number", step: "0.01", value: d.fee ?? "" }), cur = $("input", { class: "in", value: d.currency || "USD", maxlength: 3 }), paid = $("input", { type: "checkbox", checked: !!d.paid }), notes = $("input", { class: "in", value: d.notes || "" });
     const msg = $("div", { class: "msg", hidden: true });
     const done = async () => { form.hidden = true; await events(); };
     const saveIt = async () => {
       try {
-        const body = { title: title.value.trim(), city: city.value.trim() || null, country_code: cc.value.trim().toUpperCase() || null, starts_on: from.value, ends_on: to.value || null, kind: kind.value, sponsor_label: kind.value === "sponsored" ? label.value.trim() || null : null, ticket_url: url.value.trim() || null, status: status.value };
+        const body = { title: title.value.trim(), summary: summ.value.trim() || null, city: city.value.trim() || null, country_code: cc.value.trim().toUpperCase() || null, starts_on: from.value, ends_on: to.value || null, kind: kind.value, sponsor_label: kind.value === "sponsored" ? label.value.trim() || null : null, ticket_url: url.value.trim() || null, status: status.value };
         if (!body.title || !body.starts_on) throw new Error("A title and a start date are needed.");
         const saved = e ? (await rest("events?id=eq." + e.id, { method: "PATCH", body: JSON.stringify(body) }))[0] : (await rest("events", { method: "POST", body: JSON.stringify(body) }))[0];
         if (kind.value === "sponsored") await rest("event_deals?on_conflict=event_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ event_id: saved.id, sponsor: sponsor.value.trim() || null, fee: fee.value === "" ? null : Number(fee.value), currency: cur.value.trim().toUpperCase() || null, paid: paid.checked, notes: notes.value.trim() || null }) });
-        await done();
+        if (e) await done(); else { form.hidden = true; await events(saved.id); }
       } catch (x) { msg.hidden = false; msg.className = "msg err"; msg.textContent = x.message.includes("sponsor_label") || x.message.includes("check") ? "Check the dates, the https link, and that sponsored events have a label." : x.message; }
     };
     form.hidden = false; form.replaceChildren($("h2", { style: "margin-bottom:12px" }, e ? "Edit event" : "New event"), msg,
-      $("div", { class: "two" }, field("Title", title), field("Type", kind)), $("div", { class: "two" }, field("City", city), field("Country code", cc)), $("div", { class: "two" }, field("Starts", from), field("Ends (optional)", to)),
+      $("div", { class: "two" }, field("Title", title), field("Type", kind)), field("Short description (shown on the card)", summ), $("div", { class: "two" }, field("City", city), field("Country code", cc)), $("div", { class: "two" }, field("Starts", from), field("Ends (optional)", to)),
+      e ? photoCard("event/" + e.id, "Resized to 1600 px. The first photo is the one shown on the event card.") : $("p", { class: "d", style: "margin-bottom:12px" }, "Save the event first, then you can add its photo."),
       field("Ticket link (https)", url), $("div", { class: "two" }, field("Status", status), field("Sponsor label", label)),
       $("h2", { style: "margin:10px 0" }, "Deal (only the team sees this)"), $("div", { class: "two" }, field("Sponsor", sponsor), field("Fee", fee)), $("div", { class: "two" }, field("Currency", cur), field("Notes", notes)), $("label", { class: "d", style: "display:block;margin-bottom:12px" }, paid, " Paid"),
       $("div", { style: "display:flex;gap:8px" }, $("button", { class: "btn", onclick: saveIt }, "Save"), $("button", { class: "btn o", onclick: () => form.hidden = true }, "Cancel"), e && role === "owner" && $("button", { class: "btn o d", onclick: async () => { if (confirm("Delete this event?")) { await rest("events?id=eq." + e.id, { method: "DELETE" }); done(); } } }, "Delete")));
@@ -441,10 +465,12 @@ const events = guard(async () => {
   const live = rows.filter(r => r.status === "published").length, sponsored = rows.filter(r => r.kind === "sponsored"), owed = sponsored.filter(r => deal[r.id] && !deal[r.id].paid && deal[r.id].fee).reduce((n, r) => n + Number(deal[r.id].fee), 0);
   shell("Events & ads", "Live data",
     $("div", { class: "grid" }, $("div", { class: "w c4" }, $("div", { class: "k" }, "Published events"), $("div", { class: "big" }, live)), $("div", { class: "w c4" }, $("div", { class: "k" }, "Sponsored"), $("div", { class: "big" }, sponsored.length)), $("div", { class: "w c4" }, $("div", { class: "k" }, "Sponsor fees not yet paid"), $("div", { class: "big" }, money(owed)), $("div", { class: "d" }, "Added up from the deals below"))),
-    $("div", { class: "bar" }, $("span", { style: "flex:1" }), $("button", { class: "btn", disabled: !canEdit(), onclick: () => open() }, "+ New event")), form,
-    $("div", { class: "w", style: "margin-top:14px" }, rows.length ? $("table", { class: "tbl" }, $("tr", {}, ["Event", "Where", "Dates", "Type", "Status", "Deal"].map(h => $("th", {}, h))),
-      rows.map(r => $("tr", { class: "h", onclick: () => canEdit() && open(r) }, $("td", {}, $("b", {}, r.title)), $("td", {}, [r.city, r.country_code].filter(Boolean).join(", ") || "—"), $("td", {}, dateStr(r.starts_on) + (r.ends_on ? " – " + dateStr(r.ends_on) : "")), $("td", {}, r.kind === "sponsored" ? "Sponsored" : "Public"), $("td", {}, $("span", { class: "st " + (r.status === "published" ? "published" : r.status === "ended" ? "archived" : "") }, r.status)), $("td", { class: "d" }, deal[r.id]?.fee ? money(deal[r.id].fee, deal[r.id].currency || "USD") + (deal[r.id].paid ? " paid" : " due") : "—")))) : empty("No events yet. Add the first one with New event."),
-      $("p", { class: "d", style: "margin-top:10px" }, "The app does not show events yet. This list is ready for it.")));
+    statsOk && $("div", { class: "grid", style: "margin-top:14px" }, ...(() => { const tv = Object.values(st).reduce((n, x) => n + x.views, 0), tt = Object.values(st).reduce((n, x) => n + x.taps, 0); return [["Views", tv, "Times an event card was shown"], ["Taps", tt, "Times a card was opened"], ["Tap rate", tv ? (100 * tt / tv).toFixed(1) + "%" : "—", "Taps divided by views"]].map(([k, v, d]) => $("div", { class: "w c4" }, $("div", { class: "k" }, k), $("div", { class: "big" }, v), $("div", { class: "d" }, d))); })()),
+    $("div", { class: "bar", style: "margin-top:14px" }, $("span", { style: "flex:1" }), $("button", { class: "btn", disabled: !canEdit(), onclick: () => open() }, "+ New event")), form,
+    $("div", { class: "w", style: "margin-top:14px" }, rows.length ? $("table", { class: "tbl" }, $("tr", {}, ["", "Event", "Where", "Dates", "Type", "Status", "Views", "Taps", "Deal"].map(h => $("th", {}, h))),
+      rows.map(r => $("tr", { class: "h", onclick: () => canEdit() && open(r) }, $("td", { style: "width:70px" }, $("span", { class: "th", style: thumbs[r.id] ? `background-image:url(${photoUrl(thumbs[r.id])})` : "" })), $("td", {}, $("b", {}, r.title)), $("td", {}, [r.city, r.country_code].filter(Boolean).join(", ") || "—"), $("td", {}, dateStr(r.starts_on) + (r.ends_on ? " – " + dateStr(r.ends_on) : "")), $("td", {}, r.kind === "sponsored" ? "Sponsored" : "Public"), $("td", {}, $("span", { class: "st " + (r.status === "published" ? "published" : r.status === "ended" ? "archived" : "") }, r.status)), $("td", {}, statsOk ? String(st[r.id]?.views ?? 0) : "—"), $("td", {}, statsOk ? String(st[r.id]?.taps ?? 0) : "—"), $("td", { class: "d" }, deal[r.id]?.fee ? money(deal[r.id].fee, deal[r.id].currency || "USD") + (deal[r.id].paid ? " paid" : " due") : "—")))) : empty("No events yet. Add the first one with New event."),
+      $("p", { class: "d", style: "margin-top:10px" }, statsOk ? "Views and taps count how often travellers saw and opened each event card. No person is recorded." : "Views and taps are not available yet.")));
+  if (openId) { const r = rows.find(x => x.id === openId); if (r) open(r); }
 });
 
 // ---------- Explore ----------
