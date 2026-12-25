@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapters admin</title>
+<style>
+:root{--bg:#0a0a0a;--pane:#121212;--line:#262626;--t:#f4f2ee;--t2:#c9c5be;--m:#9a968f;--o:#ff6a2b;--g:#4ade80;--a:#fbbf24;--r:#f87171;--hov:#171717;--act:#1c1c1c;--chip:#222;--inset:#0d0d0d;--line2:#3a3a3a;color-scheme:dark}
+body.light{--bg:#fff;--pane:#fff;--line:#e6e6e6;--t:#111;--t2:#333;--m:#6b6b6b;--g:#16a34a;--a:#d97706;--r:#dc2626;--hov:#f6f6f6;--act:#f0f0f0;--chip:#f1f1f1;--inset:#fafafa;--line2:#cfcfcf;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:var(--t);background:var(--bg);height:100vh;display:flex;overflow:hidden;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+h1{font-style:italic;font-weight:800;letter-spacing:-.03em;font-size:28px}h2{font-size:16px;font-weight:700}
+aside{width:224px;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:1px;flex:none;overflow:auto}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 10px 12px;font-weight:700;font-size:17px}.brand i{width:24px;height:24px;border-radius:7px;background:var(--t)}
+.nav{display:block;width:100%;padding:7px 10px;border-radius:9px;color:var(--t2);text-align:left}.nav:hover{background:var(--hov)}.nav.on{background:var(--act);color:var(--t);font-weight:600}
+.nav small{float:right;color:var(--m)}.sec{font-size:11px;color:var(--m);padding:14px 10px 4px;letter-spacing:.08em;text-transform:uppercase}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line);flex:none}.top .sp{flex:1}
+.pill{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:5px 12px;color:var(--t2);font-size:13px}
+#view{flex:1;overflow:auto;padding:24px 28px}.wrap{max-width:1180px;margin:auto}
+.ul{margin:8px 0 0 18px;display:grid;gap:6px;color:var(--t2)}
+.title{display:flex;align-items:center;gap:14px;margin-bottom:18px}.chip{font-size:12px;border:1px solid var(--line);background:var(--chip);border-radius:8px;padding:3px 10px;color:var(--t2)}
+.btn{background:var(--o);color:#fff;border-radius:10px;padding:8px 16px;font-weight:650}.btn.o{background:transparent;border:1px solid var(--line2);color:var(--t)}.btn.s{background:var(--t);color:var(--bg)}.btn:disabled{opacity:.45;cursor:default}.btn.d{color:var(--r)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;margin-bottom:14px}.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.w{background:var(--pane);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}.k{font-weight:600;color:var(--t2)}.big{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.2}.d{color:var(--m);font-size:13px}
+.nc{color:var(--m)}.nc b{display:block;font-size:20px;color:var(--m);font-weight:600;margin:4px 0}.nc a{color:var(--o);cursor:pointer}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}.row .n{margin-left:auto;font-weight:700}
+.tbl{width:100%;border-collapse:collapse}.tbl th{font-weight:500;color:var(--m);font-size:13px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}.tbl td{padding:10px;border-bottom:1px solid var(--line)}.tbl tr.h:hover td{background:var(--hov);cursor:pointer}
+.th{width:54px;height:38px;border-radius:7px;background:var(--chip) center/cover;display:block}
+.st{display:inline-flex;align-items:center;gap:7px}.st:before{content:"";width:9px;height:9px;border-radius:50%;background:#8a8a8a}.st.published:before{background:var(--g)}.st.in_review:before{background:var(--a)}.st.archived:before{background:var(--r)}
+.bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}.in{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--inset);min-width:0;width:100%}.in:focus{outline:2px solid var(--o);outline-offset:-1px}textarea.in{min-height:90px;resize:vertical}
+.fld{margin-bottom:14px}.fld label{display:block;color:var(--t2);margin-bottom:6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}.ph{border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}.ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.ph div{padding:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ph.cv{outline:2px solid var(--o)}
+.drop{border:2px dashed var(--line2);border-radius:12px;padding:18px;text-align:center;color:var(--m)}.drop.over{border-color:var(--o)}
+.app{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--inset)}.app .im{height:240px;background:var(--chip) center/cover}.app .bd{padding:14px}.app h4{font-size:22px;font-style:italic;font-weight:800;letter-spacing:-.02em}
+.msg{padding:10px 14px;border-radius:10px;background:var(--chip);margin-bottom:12px}.msg.err{color:var(--r)}.msg.ok{color:var(--g)}
+.login{max-width:420px;margin:12vh auto}.login .w{display:flex;flex-direction:column;gap:12px}
+.perm{font-size:12px;color:var(--m)}
+@media(max-width:900px){aside{display:none}.c3,.c4,.c5,.c6,.c7,.c8{grid-column:span 12}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<aside id="side"></aside>
+<main>
+<div class="top"><span id="crumb"></span><span class="sp"></span><span class="pill" id="env"></span><button class="pill" id="theme"></button><span class="pill" id="who" hidden></span><button class="pill" id="out" hidden>Sign out</button></div>
+<div id="view"></div>
+</main>
+<script>
+"use strict";
+const URL_ = "https://aadimxchlfovpdebrdje.supabase.co";
+const ANON = "sb_publishable_iO4mz-RHYyPP3TWdDdZM4w_Sp4OLAxk";
+const $ = (t, a = {}, ...kids) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) k === "class" ? e.className = v : k.startsWith("on") ? e.addEventListener(k.slice(2), v) : v === true ? e.setAttribute(k, "") : v !== false && v != null && e.setAttribute(k, v); for (const x of kids.flat()) if (x != null && x !== false) e.append(x); return e; };
+const view = document.getElementById("view");
+
+// ---------- theme ----------
+let light = localStorage.getItem("chapters-admin-theme") === "light";
+const tbtn = document.getElementById("theme");
+const applyTheme = () => { document.body.classList.toggle("light", light); tbtn.textContent = light ? "Dark mode" : "Light mode"; };
+tbtn.onclick = () => { light = !light; localStorage.setItem("chapters-admin-theme", light ? "light" : "dark"); applyTheme(); }; applyTheme();
+document.getElementById("env").textContent = "Live data";
+
+// ---------- session (same sign-in link as the photo admin) ----------
+let session = JSON.parse(localStorage.getItem("chapters-admin") || "null");
+const save = s => { session = s; s ? localStorage.setItem("chapters-admin", JSON.stringify(s)) : localStorage.removeItem("chapters-admin"); };
+async function auth(path, body) {
+  const r = await fetch(URL_ + "/auth/v1/" + path + (path === "otp" && location.hostname !== "localhost" ? "?redirect_to=" + encodeURIComponent(location.origin + location.pathname) : ""), { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.msg || j.error_description || j.message || "Sign-in failed (" + r.status + ")");
+  return j;
+}
+async function token() {
+  if (!session) throw new Error("Signed out");
+  if (session.expires_at * 1000 - Date.now() < 60000) {
+    try { save(await auth("token?grant_type=refresh_token", { refresh_token: session.refresh_token })); } catch (e) { save(null); location.reload(); throw e; }
+  }
+  return session.access_token;
+}
+async function api(path, opt = {}) {
+  const r = await fetch(URL_ + path, { ...opt, headers: { apikey: ANON, Authorization: "Bearer " + await token(), ...(opt.headers || {}) } });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "Request failed (" + r.status + ")");
+  return r.status === 204 ? null : r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
+}
+const J = { "Content-Type": "application/json" };
+const rest = (path, opt = {}) => api("/rest/v1/" + path, { ...opt, headers: { ...J, Prefer: "return=representation", ...(opt.headers || {}) } });
+const rpc = (fn, body = {}) => api("/rest/v1/rpc/" + fn, { method: "POST", headers: J, body: JSON.stringify(body) });
+const photoUrl = p => URL_ + "/storage/v1/object/public/own-photos/" + p;
+async function fromLink() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get("access_token")) return;
+  history.replaceState(null, "", location.pathname);
+  const r = await fetch(URL_ + "/auth/v1/user", { headers: { apikey: ANON, Authorization: "Bearer " + h.get("access_token") } });
+  if (!r.ok) return;
+  save({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_at: Number(h.get("expires_at")) || Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600), user: await r.json() });
+}
+
+// ---------- shell ----------
+let role = null;
+const canEdit = () => role === "owner" || role === "editor";
+const NAV = [["overview", "Overview"], ["analytics", "Analytics"],
+  ["#", "Business"], ["users", "Users"], ["subscribers", "Subscribers"], ["revenue", "Revenue"], ["plans", "Plans & entitlements"],
+  ["#", "Content"], ["places", "Places"], ["explore", "Explore"], ["placements", "Featured placements"], ["media", "Media"], ["events", "Events & ads"], ["visas", "Visa rules"],
+  ["#", "Product"], ["trips", "Trips & bookings"], ["pass", "Passport & rewards"], ["notifications", "Notifications"], ["config", "App configuration"],
+  ["#", "Workspace"], ["support", "Support"], ["team", "Team"], ["tasks", "Tasks & approvals"], ["activity", "Activity"],
+  ["#", "System"], ["health", "Health & integrations"], ["imports", "Imports & exports"], ["settings", "Settings"]];
+function drawSide(cur) {
+  document.getElementById("side").replaceChildren($("div", { class: "brand" }, $("i"), "Chapters"),
+    ...NAV.map(([id, l]) => id === "#" ? $("p", { class: "sec" }, l) : $("button", { class: "nav" + (id === cur ? " on" : ""), onclick: () => { location.hash = id; } }, l)));
+}
+function setTitle(name, extra) { document.getElementById("crumb").replaceChildren($("b", {}, name), extra ? " / " + extra : ""); }
+
+// ---------- sign-in ----------
+function signIn(note = "") {
+  drawSide(""); document.getElementById("who").hidden = true; document.getElementById("out").hidden = true; setTitle("Sign in");
+  const msg = $("div", { class: "msg", hidden: true }), email = $("input", { class: "in", type: "email", placeholder: "Your email", autocomplete: "email" });
+  const send = async () => { msg.hidden = false; msg.className = "msg"; try { await auth("otp", { email: email.value.trim(), create_user: true, ...(location.hostname === "localhost" ? {} : { redirect_to: location.origin + location.pathname }) }); msg.textContent = "Sent. Open the email on this computer and click Sign in."; } catch (e) { msg.className = "msg err"; msg.textContent = e.message; } };
+  view.replaceChildren($("div", { class: "login" }, $("h1", {}, "Chapters admin"), $("div", { class: "w", style: "margin-top:18px" }, $("p", { class: "d" }, "A sign-in link is emailed to you. Only people on the team can use this page."), note && $("div", { class: "msg err" }, note), email, $("button", { class: "btn", onclick: send }, "Email me a link"), msg)));
+}
+document.getElementById("out").onclick = () => { save(null); signIn(); };
+
+// ---------- helpers ----------
+const fmt = n => (n ?? 0).toLocaleString("en-US");
+const ago = t => { const s = (Date.now() - new Date(t)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
+const slugify = s => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+const STATUS = { draft: "Draft", in_review: "In review", published: "Published", archived: "Archived" };
+const notConnected = (title, what, setup) => $("div", { class: "w nc" }, $("div", { class: "k" }, title), $("b", {}, "Not connected"), $("div", { class: "d" }, what), setup && $("div", { style: "margin-top:8px" }, $("a", {}, setup)));
+
+// ---------- Overview ----------
+async function overview() {
+  setTitle("Overview"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const o = await rpc("admin_overview"), p = o.places || {};
+  const card = (k, v, d) => $("div", { class: "w c3" }, $("div", { class: "k" }, k), $("div", { class: "big" }, fmt(v)), $("div", { class: "d" }, d));
+  const attn = [["Published places without a photo", o.published_without_photo, "places"], ["Places waiting for review", p.in_review || 0, "places"], ["Draft places", p.draft || 0, "places"]];
+  view.replaceChildren($("div", { class: "wrap" },
+    $("div", { class: "title" }, $("h1", {}, "Good day"), $("span", { class: "chip" }, "Live counts")),
+    $("div", { class: "grid" }, card("Published places", p.published || 0, "Shown in the app"), card("Own photos", o.photos, o.photo_keys + " places, cities or countries covered"), card("People with an account", o.users, "Signed-in travellers"), card("Trips", o.trips, "Not deleted")),
+    $("div", { class: "grid" },
+      $("div", { class: "w c7" }, $("h2", { style: "margin-bottom:12px" }, "Needs attention"), attn.map(([l, n, to]) => $("div", { class: "row", style: "cursor:pointer", onclick: () => location.hash = to }, l, $("span", { class: "n" }, fmt(n)), "›"))),
+      $("div", { class: "w c5" }, $("h2", { style: "margin-bottom:12px" }, "Team"), $("div", { class: "big" }, o.team), $("div", { class: "d" }, "people can sign in here. You are " + role + "."))),
+    $("div", { class: "grid" },
+      $("div", { class: "c4" }, notConnected("Subscribers", "Tracking starts when payments are added to the app.", "Set up payments")),
+      $("div", { class: "c4" }, notConnected("Revenue", "Needs App Store and Google Play sales reports.", "Connect stores")),
+      $("div", { class: "c4" }, notConnected("Active users", "Needs app analytics events, which are not collected yet.", "Plan analytics")))));
+}
+
+// ---------- Places ----------
+let APP = null;
+const appPlaces = async () => APP ||= await (await fetch("app_places.json")).json();
+let listState = { status: "all", q: "" };
+async function placesList() {
+  setTitle("Places");
+  const bar = $("div", { class: "bar" }), body = $("div", { class: "w" });
+  const q = $("input", { class: "in", placeholder: "Search by name, city or slug", value: listState.q, style: "max-width:320px" });
+  const sel = $("select", { class: "in", style: "max-width:180px", onchange: e => { listState.status = e.target.value; load(); } }, [["all", "All statuses"], ...Object.entries(STATUS)].map(([v, l]) => $("option", { value: v, selected: v === listState.status }, l)));
+  q.oninput = () => { listState.q = q.value; clearTimeout(q.t); q.t = setTimeout(load, 250); };
+  bar.append(q, sel, $("span", { style: "flex:1" }), $("button", { class: "btn o", onclick: () => location.hash = "places/app" }, "Places already in the app"), $("button", { class: "btn", disabled: !canEdit(), onclick: () => location.hash = "places/new" }, "+ New place"));
+  view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "title" }, $("h1", {}, "Places")), bar, body));
+  async function load() {
+    body.replaceChildren($("p", { class: "d" }, "Loading…"));
+    let f = "places?select=id,slug,name,city,country_code,status,updated_at,updated_by&order=updated_at.desc&limit=200";
+    if (listState.status !== "all") f += "&status=eq." + listState.status;
+    const t = listState.q.trim().replace(/[(),*%]/g, "");
+    if (t) f += `&or=(name.ilike.*${encodeURIComponent(t)}*,city.ilike.*${encodeURIComponent(t)}*,slug.ilike.*${encodeURIComponent(t)}*)`;
+    const rows = await rest(f), keys = rows.length ? await rest("own_photos?select=key,path,position&order=position.asc&key=in.(" + rows.map(r => r.slug).join(",") + ")") : [];
+    const cover = {}; for (const k of keys) cover[k.key] ||= k.path;
+    body.replaceChildren(rows.length ? $("table", { class: "tbl" }, $("tr", {}, ["", "Place", "Location", "Status", "Changed"].map(h => $("th", {}, h))),
+      rows.map(r => $("tr", { class: "h", onclick: () => location.hash = "places/" + encodeURIComponent(r.slug) }, $("td", { style: "width:70px" }, $("span", { class: "th", style: cover[r.slug] ? `background-image:url(${photoUrl(cover[r.slug])})` : "" })), $("td", {}, $("b", {}, r.name)), $("td", {}, [r.city, r.country_code].filter(Boolean).join(", ") || "–"), $("td", {}, $("span", { class: "st " + r.status }, STATUS[r.status])), $("td", { class: "d" }, ago(r.updated_at) + (r.updated_by ? " by " + r.updated_by.split("@")[0] : "")))))
+      : $("p", { class: "d" }, "No places yet. Add the first one with New place."));
+  }
+  load().catch(e => body.replaceChildren($("div", { class: "msg err" }, e.message)));
+}
+
+async function placeEditor(slug) {
+  const isNew = slug === "new"; setTitle("Places", isNew ? "New" : slug);
+  let row = isNew ? { status: "draft", version: 0 } : (await rest("places?slug=eq." + encodeURIComponent(slug)))[0], fromApp = false;
+  if (!row && !isNew) {
+    const c = (await appPlaces()).find(x => x.id === slug);
+    if (!c) { view.replaceChildren($("div", { class: "msg err" }, "That place does not exist.")); return; }
+    row = { slug: c.id, name: c.name, category: c.kind, status: "published", version: 0 }; fromApp = true;
+  }
+  let isNew_ = isNew || fromApp;
+  const msg = $("div", { class: "msg", hidden: true }), F = {};
+  const field = (key, label, el) => { F[key] = el; return $("div", { class: "fld" }, $("label", {}, label), el); };
+  const val = k => row[k] ?? "";
+  const mk = (k, tag = "input", extra = {}) => $(tag, { class: "in", value: tag === "input" ? val(k) : undefined, disabled: !canEdit(), ...extra }, tag === "textarea" ? val(k) : null);
+  const name = mk("name", "input", { maxlength: 120 }), cat = mk("category", "input", { placeholder: "Shrine, Beach, Museum…", maxlength: 40 }), country = mk("country_code", "input", { placeholder: "JP", maxlength: 2, style: "text-transform:uppercase" }), city = mk("city", "input", { maxlength: 80 }),
+    lat = mk("latitude", "input", { type: "number", step: "any" }), lng = mk("longitude", "input", { type: "number", step: "any" }),
+    sum = mk("summary", "input", { maxlength: 200 }), desc = mk("description", "textarea", { maxlength: 4000 }), local = mk("local_name", "input", { maxlength: 120 }),
+    slugIn = $("input", { class: "in", value: val("slug"), disabled: !isNew || !canEdit(), placeholder: "kyoto-temple (cannot change later)", maxlength: 120 });
+  const preview = $("div", { class: "app" }), pimg = $("div", { class: "im" }), ptitle = $("h4"), ptext = $("p", { class: "d" }), ploc = $("div", { class: "d" });
+  preview.append(pimg, $("div", { class: "bd" }, ploc, ptitle, ptext));
+  let coverPath = null;
+  const draw = () => { ptitle.textContent = name.value || "Place name"; ptext.textContent = sum.value || desc.value.slice(0, 120); ploc.textContent = [city.value, country.value.toUpperCase()].filter(Boolean).join(", "); pimg.style.backgroundImage = coverPath ? `url(${photoUrl(coverPath)})` : ""; };
+  [name, sum, desc, city, country].forEach(e => e.addEventListener("input", draw));
+  name.addEventListener("input", () => { if (isNew && !slugIn.dataset.touched) slugIn.value = slugify(name.value); }); slugIn.addEventListener("input", () => slugIn.dataset.touched = 1);
+  const flash = (t, c = "") => { msg.hidden = false; msg.className = "msg " + c; msg.textContent = t; };
+  const payload = () => ({ name: name.value.trim(), local_name: local.value.trim() || null, summary: sum.value.trim() || null, description: desc.value.trim() || null, category: cat.value.trim() || null, country_code: country.value.trim().toUpperCase() || null, city: city.value.trim() || null, latitude: lat.value === "" ? null : Number(lat.value), longitude: lng.value === "" ? null : Number(lng.value) });
+  async function persist(status) {
+    try {
+      const body = { ...payload(), status: status || row.status };
+      if (!body.name) return flash("Give the place a name first.", "err");
+      let saved;
+      if (isNew_) { body.slug = fromApp ? row.slug : slugIn.value.trim(); if (!/^([a-z0-9-]{2,60}|[a-z0-9-]{1,60}\/[a-z0-9-]{1,120})$/.test(body.slug)) return flash("The slug needs lowercase letters, numbers or dashes.", "err"); saved = (await rest("places", { method: "POST", body: JSON.stringify(body) }))[0]; }
+      else { saved = (await rest("places?id=eq." + row.id + "&version=eq." + row.version, { method: "PATCH", body: JSON.stringify(body) }))[0]; if (!saved) return flash("Someone else changed this place while you were editing. Reload to see their version. Nothing was overwritten.", "err"); }
+      if (isNew_) { if (fromApp) { row = saved; fromApp = false; isNew_ = false; flash("Saved.", "ok"); head(); drawPhotos(); return; } location.hash = "places/" + encodeURIComponent(saved.slug); return; }
+      row = saved; flash("Saved. " + STATUS[row.status] + ", version " + row.version + ".", "ok"); head(); 
+    } catch (e) { flash(e.message.includes("duplicate") ? "A place with that slug already exists." : e.message, "err"); }
+  }
+  const actions = $("div", { style: "display:flex;gap:8px;align-items:center" });
+  function head() {
+    const s = row.status, p = [];
+    if (canEdit() && fromApp) p.push($("button", { class: "btn", onclick: () => persist() }, "Start managing this place here"));
+    else if (canEdit()) {
+      p.push($("button", { class: "btn o", onclick: () => persist() }, "Save draft"));
+      if (!isNew_ && s === "draft") p.push($("button", { class: "btn o", onclick: () => persist("in_review") }, "Submit for review"));
+      if (s !== "published") p.push($("button", { class: "btn", onclick: () => persist("published") }, "Publish"));
+      if (s === "published") p.push($("button", { class: "btn o", onclick: () => persist("draft") }, "Unpublish"));
+      if (!isNew_ && s !== "archived") p.push($("button", { class: "btn o d", onclick: () => confirm("Archive this place? Travellers stop seeing it. Saved trips keep it.") && persist("archived") }, "Archive"));
+    } else p.push($("span", { class: "perm" }, "Your role (" + role + ") can read but not change."));
+    actions.replaceChildren(...p);
+    stat.textContent = isNew_ ? (fromApp ? "In the app" : "New") : STATUS[s]; stat.className = "chip";
+    if (!isNew_) info.textContent = `Version ${row.version}. Last changed ${ago(row.updated_at)} by ${row.updated_by || "—"}.`;
+  }
+  const info = $("p", { class: "d" }), stat = $("span", { class: "chip" }), photos = $("div", { class: "w" });
+  async function drawPhotos() {
+    if (isNew_) { photos.replaceChildren($("h2", {}, "Photos"), $("p", { class: "d" }, fromApp ? "This place is already in the app. Press the orange button once to start managing it here, then add photos." : "Save the place first, then add photos.")); return; }
+    const rows = await rest("own_photos?select=*&key=eq." + encodeURIComponent(row.slug) + "&order=position.asc");
+    coverPath = rows[0]?.path || null; draw();
+    const file = $("input", { type: "file", accept: "image/*", multiple: true, hidden: true }), drop = $("div", { class: "drop" }, canEdit() ? ["Drop photos here or ", $("button", { class: "btn", onclick: () => file.click() }, "choose photos")] : "Photos can be changed by owners and editors.", $("div", { class: "d", style: "margin-top:6px" }, "Resized to 1600 px here. The first photo is the cover."));
+    const up = async fs => { for (const f of fs) { if (!f.type.startsWith("image/")) continue; flash("Uploading " + f.name + "…"); try { const blob = await shrink(f), path = "place/" + crypto.randomUUID() + ".jpg"; await api("/storage/v1/object/own-photos/" + path, { method: "POST", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob }); await rest("own_photos", { method: "POST", body: JSON.stringify({ key: row.slug, path, position: rows.length ? Math.max(...rows.map(r => r.position)) + 1 : 0 }) }); rows.push({ path, position: 99 }); } catch (e) { flash("Upload failed: " + e.message, "err"); break; } } await drawPhotos(); flash("Photos saved.", "ok"); };
+    file.onchange = () => up([...file.files]); if (canEdit()) { drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); }; drop.ondragleave = () => drop.classList.remove("over"); drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); up([...e.dataTransfer.files]); }; }
+    photos.replaceChildren($("h2", {}, "Photos"), $("div", { style: "margin-top:10px" }, drop), file, $("div", { class: "photos" }, rows.map((r, i) => $("div", { class: "ph" + (i ? "" : " cv") }, $("img", { src: photoUrl(r.path), alt: "", loading: "lazy" }), canEdit() && $("div", {}, i ? $("button", { class: "btn o", style: "padding:3px 8px", onclick: async () => { await rest("own_photos?id=eq." + r.id, { method: "PATCH", body: JSON.stringify({ position: rows[0].position - 1 }) }); drawPhotos(); } }, "Make cover") : $("span", { class: "d" }, "Cover"), $("button", { class: "btn o d", style: "padding:3px 8px", onclick: async () => { if (!confirm("Delete this photo?")) return; await api("/storage/v1/object/own-photos/" + r.path, { method: "DELETE" }); await rest("own_photos?id=eq." + r.id, { method: "DELETE" }); drawPhotos(); } }, "Delete"))))));
+  }
+  view.replaceChildren($("div", { class: "wrap" },
+    $("div", { class: "title" }, $("button", { class: "btn o", onclick: () => location.hash = "places" }, "← Places"), $("h1", {}, isNew ? "New place" : "Edit place"), stat, $("span", { style: "flex:1" }), actions),
+    msg,
+    $("div", { class: "grid" },
+      $("div", { class: "c7" }, $("div", { class: "w" },
+        field("name", "Place name", name), $("div", { class: "two" }, field("slug", "Slug (links and photos use it)", slugIn), field("local", "Local name", local)),
+        field("sum", "One-line summary", sum), field("desc", "Description", desc),
+        $("div", { class: "two" }, field("cat", "Category", cat), field("city", "City", city)),
+        $("div", { class: "two" }, field("country", "Country code", country), $("div")),
+        $("div", { class: "two" }, field("lat", "Latitude", lat), field("lng", "Longitude", lng)),
+        !isNew_ && info),
+        $("div", { style: "height:14px" }), photos),
+      $("div", { class: "c5" }, $("div", { class: "w" }, $("h2", { style: "font-style:italic;margin-bottom:12px" }, "In-app preview"), preview, $("p", { class: "d", style: "margin-top:10px" }, "Approximate. The app's own card layout decides the final look."))))));
+  head(); draw(); drawPhotos().catch(e => flash(e.message, "err"));
+}
+async function shrink(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  for (const q of [0.85, 0.75, 0.6]) { const b = await new Promise(r => c.toBlob(r, "image/jpeg", q)); if (b.size < 1900000) return b; }
+  throw new Error("Photo is too large even after shrinking");
+}
+
+async function appCatalog() {
+  setTitle("Places", "In the app");
+  const all = await appPlaces(), mine = await rest("own_photos?select=key&key=like.*/*"), have = new Set(mine.map(x => x.key));
+  const q = $("input", { class: "in", placeholder: "Search the app's " + all.length + " places", style: "max-width:360px" }), body = $("div", { class: "w" });
+  const draw = () => { const t = q.value.trim().toLowerCase(), hits = all.filter(x => !t || x.name.toLowerCase().includes(t) || x.dest.includes(t)).slice(0, 80);
+    body.replaceChildren($("table", { class: "tbl" }, $("tr", {}, ["Place", "City", "Kind", "Your photo"].map(h => $("th", {}, h))), hits.map(x => $("tr", { class: "h", onclick: () => location.hash = "places/" + encodeURIComponent(x.id) }, $("td", {}, $("b", {}, x.name)), $("td", {}, x.dest.replace(/-/g, " ")), $("td", {}, x.kind), $("td", { class: "d" }, have.has(x.id) ? "Yes" : "Not yet"))))); };
+  q.oninput = draw;
+  view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "title" }, $("button", { class: "btn o", onclick: () => location.hash = "places" }, "← Places"), $("h1", {}, "Places in the app")), $("p", { class: "d", style: "margin-bottom:12px" }, "These are the places travellers already see. A photo you upload here replaces the Unsplash or Google picture for that place in the app."), $("div", { class: "bar" }, q), body)); draw();
+}
+
+// ---------- Activity ----------
+async function activity() {
+  setTitle("Activity");
+  const rows = await rest("admin_log?select=*&order=id.desc&limit=100");
+  view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "title" }, $("h1", {}, "Activity")), $("div", { class: "w" }, rows.length ? rows.map(r => $("div", { class: "row" }, $("div", {}, $("b", {}, r.admin_email.split("@")[0]), " ", r.action.replace(".", " "), " ", $("span", { class: "d" }, r.subject || "")), $("span", { class: "n d", style: "font-weight:400" }, ago(r.at)))) : $("p", { class: "d" }, "Nothing yet. Changes to places and photos appear here."))));
+}
+
+// ---------- shared bits ----------
+const money = (n, c = "USD") => new Intl.NumberFormat("en-US", { style: "currency", currency: c }).format(n);
+const empty = t => $("p", { class: "d", style: "padding:8px 0" }, t);
+const field = (label, el) => $("div", { class: "fld" }, $("label", {}, label), el);
+const dateStr = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+const titleCase = x => x.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+const shell = (title, chip, ...kids) => view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "title" }, $("h1", {}, title), chip && $("span", { class: "chip" }, chip)), ...kids));
+const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "msg err" }, e.message, /not allowed/i.test(e.message) ? " Your role does not allow this page." : " If this says a function or table does not exist, a database update has not been applied yet."))); } };
+
+// ---------- Users ----------
+const users = guard(async () => {
+  setTitle("Users"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const [c, rows] = await Promise.all([rpc("admin_user_counts"), rpc("admin_users", { max_rows: 200 })]);
+  const card = (k, v, d) => $("div", { class: "w c3" }, $("div", { class: "k" }, k), $("div", { class: "big" }, fmt(v)), $("div", { class: "d" }, d));
+  shell("Users", "Live data",
+    $("div", { class: "grid" }, card("People with an account", c.total, "Including guests"), card("New this week", c.new_7d, "Signed up in 7 days"), card("Signed in, last 30 days", c.seen_30d, "A rough measure of active people"), card("Guests", c.guests, "No email or social account")),
+    $("div", { class: "w" }, $("p", { class: "d", style: "margin-bottom:8px" }, "Emails are hidden except the first letter. Nothing from inside a trip is shown."),
+      rows.length ? $("table", { class: "tbl" }, $("tr", {}, ["Person", "Sign-in", "Trips", "Joined", "Last signed in"].map(h => $("th", {}, h))),
+        rows.map(r => $("tr", {}, $("td", {}, r.is_guest ? "Guest" : r.masked_email || "—"), $("td", {}, r.provider), $("td", {}, r.trips), $("td", { class: "d" }, ago(r.joined)), $("td", { class: "d" }, r.last_seen ? ago(r.last_seen) : "—")))) : empty("No accounts yet.")));
+});
+
+// ---------- Events & ads ----------
+const events = guard(async () => {
+  setTitle("Events & ads"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const [rows, deals] = await Promise.all([rest("events?select=*&order=starts_on.desc&limit=200"), rest("event_deals?select=*")]);
+  const deal = Object.fromEntries(deals.map(d => [d.event_id, d]));
+  const form = $("div", { class: "w", hidden: true });
+  const open = (e = null) => {
+    const d = e ? deal[e.id] || {} : {}, v = k => e?.[k] ?? "", mk = (k, extra = {}) => $("input", { class: "in", value: v(k), ...extra });
+    const title = mk("title", { maxlength: 120 }), city = mk("city", { maxlength: 80 }), cc = mk("country_code", { maxlength: 2, placeholder: "JP" }), from = mk("starts_on", { type: "date" }), to = mk("ends_on", { type: "date" }), url = mk("ticket_url", { placeholder: "https://…" }), label = mk("sponsor_label", { placeholder: "Shown on the card, e.g. Kyoto Tourism" });
+    const kind = $("select", { class: "in" }, ["public", "sponsored"].map(k => $("option", { value: k, selected: v("kind") === k }, k === "public" ? "Public event" : "Sponsored"))), status = $("select", { class: "in" }, [["draft", "Draft"], ["published", "Published"], ["ended", "Ended"]].map(([k, l]) => $("option", { value: k, selected: (v("status") || "draft") === k }, l)));
+    const sponsor = $("input", { class: "in", value: d.sponsor || "" }), fee = $("input", { class: "in", type: "number", step: "0.01", value: d.fee ?? "" }), cur = $("input", { class: "in", value: d.currency || "USD", maxlength: 3 }), paid = $("input", { type: "checkbox", checked: !!d.paid }), notes = $("input", { class: "in", value: d.notes || "" });
+    const msg = $("div", { class: "msg", hidden: true });
+    const done = async () => { form.hidden = true; await events(); };
+    const saveIt = async () => {
+      try {
+        const body = { title: title.value.trim(), city: city.value.trim() || null, country_code: cc.value.trim().toUpperCase() || null, starts_on: from.value, ends_on: to.value || null, kind: kind.value, sponsor_label: kind.value === "sponsored" ? label.value.trim() || null : null, ticket_url: url.value.trim() || null, status: status.value };
+        if (!body.title || !body.starts_on) throw new Error("A title and a start date are needed.");
+        const saved = e ? (await rest("events?id=eq." + e.id, { method: "PATCH", body: JSON.stringify(body) }))[0] : (await rest("events", { method: "POST", body: JSON.stringify(body) }))[0];
+        if (kind.value === "sponsored") await rest("event_deals?on_conflict=event_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ event_id: saved.id, sponsor: sponsor.value.trim() || null, fee: fee.value === "" ? null : Number(fee.value), currency: cur.value.trim().toUpperCase() || null, paid: paid.checked, notes: notes.value.trim() || null }) });
+        await done();
+      } catch (x) { msg.hidden = false; msg.className = "msg err"; msg.textContent = x.message.includes("sponsor_label") || x.message.includes("check") ? "Check the dates, the https link, and that sponsored events have a label." : x.message; }
+    };
+    form.hidden = false; form.replaceChildren($("h2", { style: "margin-bottom:12px" }, e ? "Edit event" : "New event"), msg,
+      $("div", { class: "two" }, field("Title", title), field("Type", kind)), $("div", { class: "two" }, field("City", city), field("Country code", cc)), $("div", { class: "two" }, field("Starts", from), field("Ends (optional)", to)),
+      field("Ticket link (https)", url), $("div", { class: "two" }, field("Status", status), field("Sponsor label", label)),
+      $("h2", { style: "margin:10px 0" }, "Deal (only the team sees this)"), $("div", { class: "two" }, field("Sponsor", sponsor), field("Fee", fee)), $("div", { class: "two" }, field("Currency", cur), field("Notes", notes)), $("label", { class: "d", style: "display:block;margin-bottom:12px" }, paid, " Paid"),
+      $("div", { style: "display:flex;gap:8px" }, $("button", { class: "btn", onclick: saveIt }, "Save"), $("button", { class: "btn o", onclick: () => form.hidden = true }, "Cancel"), e && role === "owner" && $("button", { class: "btn o d", onclick: async () => { if (confirm("Delete this event?")) { await rest("events?id=eq." + e.id, { method: "DELETE" }); done(); } } }, "Delete")));
+    form.scrollIntoView({ behavior: "smooth" });
+  };
+  const live = rows.filter(r => r.status === "published").length, sponsored = rows.filter(r => r.kind === "sponsored"), owed = sponsored.filter(r => deal[r.id] && !deal[r.id].paid && deal[r.id].fee).reduce((n, r) => n + Number(deal[r.id].fee), 0);
+  shell("Events & ads", "Live data",
+    $("div", { class: "grid" }, $("div", { class: "w c4" }, $("div", { class: "k" }, "Published events"), $("div", { class: "big" }, live)), $("div", { class: "w c4" }, $("div", { class: "k" }, "Sponsored"), $("div", { class: "big" }, sponsored.length)), $("div", { class: "w c4" }, $("div", { class: "k" }, "Sponsor fees not yet paid"), $("div", { class: "big" }, money(owed)), $("div", { class: "d" }, "Added up from the deals below"))),
+    $("div", { class: "bar" }, $("span", { style: "flex:1" }), $("button", { class: "btn", disabled: !canEdit(), onclick: () => open() }, "+ New event")), form,
+    $("div", { class: "w", style: "margin-top:14px" }, rows.length ? $("table", { class: "tbl" }, $("tr", {}, ["Event", "Where", "Dates", "Type", "Status", "Deal"].map(h => $("th", {}, h))),
+      rows.map(r => $("tr", { class: "h", onclick: () => canEdit() && open(r) }, $("td", {}, $("b", {}, r.title)), $("td", {}, [r.city, r.country_code].filter(Boolean).join(", ") || "—"), $("td", {}, dateStr(r.starts_on) + (r.ends_on ? " – " + dateStr(r.ends_on) : "")), $("td", {}, r.kind === "sponsored" ? "Sponsored" : "Public"), $("td", {}, $("span", { class: "st " + (r.status === "published" ? "published" : r.status === "ended" ? "archived" : "") }, r.status)), $("td", { class: "d" }, deal[r.id]?.fee ? money(deal[r.id].fee, deal[r.id].currency || "USD") + (deal[r.id].paid ? " paid" : " due") : "—")))) : empty("No events yet. Add the first one with New event."),
+      $("p", { class: "d", style: "margin-top:10px" }, "The app does not show events yet. This list is ready for it.")));
+});
+
+// ---------- Explore ----------
+const SECTIONS = [["hero", "Hero carousel"], ["trending", "Trending"], ["inspiration", "Travel inspiration"]];
+const explore = guard(async () => {
+  setTitle("Explore"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const [slots, cat] = await Promise.all([rest("explore_slots?select=*&order=section.asc,position.asc"), appPlaces()]);
+  const dests = [...new Set(cat.map(c => c.dest))].sort();
+  const nameOf = s => s.kind === "destination" ? titleCase(s.ref) : (cat.find(c => c.id === s.ref)?.name || s.ref);
+  const reload = () => explore();
+  const move = async (s, list, dir) => { const i = list.indexOf(s), o = list[i + dir]; if (!o) return; await Promise.all([rest("explore_slots?id=eq." + s.id, { method: "PATCH", body: JSON.stringify({ position: o.position }) }), rest("explore_slots?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ position: s.position }) })]); reload(); };
+  const card = ([sec, label]) => {
+    const list = slots.filter(x => x.section === sec), q = $("input", { class: "in", placeholder: "Add a destination or place…", list: "dl-" + sec, disabled: !canEdit() }), dl = $("datalist", { id: "dl-" + sec }, [...dests.map(d => $("option", { value: titleCase(d) + " (destination)" })), ...cat.slice(0, 600).map(c => $("option", { value: c.name + " · " + titleCase(c.dest) }))]);
+    const add = async () => { const t = q.value; let kind, ref; if (t.endsWith(" (destination)")) { kind = "destination"; ref = t.replace(" (destination)", "").toLowerCase().replace(/ /g, "-"); } else { const hit = cat.find(c => t === c.name + " · " + titleCase(c.dest)); if (!hit) return alert("Pick one from the list."); kind = "place"; ref = hit.id; } await rest("explore_slots", { method: "POST", body: JSON.stringify({ section: sec, kind, ref, position: list.length ? Math.max(...list.map(x => x.position)) + 1 : 0 }) }); reload(); };
+    return $("div", { class: "w", style: "margin-bottom:14px" }, $("h2", { style: "margin-bottom:10px" }, label), list.length ? list.map((s, i) => $("div", { class: "row" }, $("span", { class: "d" }, i + 1), $("b", {}, nameOf(s)), $("span", { class: "d" }, s.kind), !s.active && $("span", { class: "chip" }, "Hidden"),
+      canEdit() && $("span", { style: "margin-left:auto;display:flex;gap:6px" }, $("button", { class: "btn o", style: "padding:3px 10px", onclick: () => move(s, list, -1) }, "↑"), $("button", { class: "btn o", style: "padding:3px 10px", onclick: () => move(s, list, 1) }, "↓"),
+        $("button", { class: "btn o", style: "padding:3px 10px", onclick: async () => { await rest("explore_slots?id=eq." + s.id, { method: "PATCH", body: JSON.stringify({ active: !s.active }) }); reload(); } }, s.active ? "Hide" : "Show"), $("button", { class: "btn o d", style: "padding:3px 10px", onclick: async () => { await rest("explore_slots?id=eq." + s.id, { method: "DELETE" }); reload(); } }, "Remove")))) : empty("Nothing chosen. The app keeps its built-in picks."),
+      $("div", { class: "bar", style: "margin:12px 0 0" }, q, dl, $("button", { class: "btn", disabled: !canEdit(), onclick: add }, "Add")));
+  };
+  shell("Explore", "Live data", $("div", { class: "msg" }, "Choose what the app's Explore shows. The app does not read these yet: until it does, it keeps its built-in picks."), ...SECTIONS.map(card));
+});
+
+// ---------- Media ----------
+const media = guard(async () => {
+  setTitle("Media"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const rows = await rest("own_photos?select=id,key,path,credit,position,created_at&order=created_at.desc&limit=300");
+  shell("Media", "Live data", $("div", { class: "w" }, rows.length ? [$("p", { class: "d" }, rows.length + " photos you uploaded. To change one, open its place."), $("div", { class: "photos", style: "grid-template-columns:repeat(auto-fill,minmax(150px,1fr))" }, rows.map(r => $("div", { class: "ph" }, $("img", { src: photoUrl(r.path), alt: "", loading: "lazy" }), $("div", {}, $("span", { class: "d" }, r.key.length > 24 ? r.key.slice(0, 22) + "…" : r.key)))))] : empty("No photos yet. Upload one from Places.")));
+});
+
+// ---------- Team ----------
+const team = guard(async () => {
+  setTitle("Team"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const rows = await rpc("admin_team"), msg = $("div", { class: "msg", hidden: true }), email = $("input", { class: "in", type: "email", placeholder: "Their email" }), rsel = $("select", { class: "in", style: "max-width:160px" }, ["editor", "reviewer", "owner"].map(r => $("option", { value: r }, r)));
+  const set = async (e, r) => { try { await rpc("admin_set_member", { member: e, new_role: r }); await team(); } catch (x) { msg.hidden = false; msg.className = "msg err"; msg.textContent = x.message; } };
+  shell("Team", "Live data", msg,
+    $("div", { class: "w" }, $("table", { class: "tbl" }, $("tr", {}, ["Person", "Role", ""].map(h => $("th", {}, h))), rows.map(r => $("tr", {}, $("td", {}, r.email), $("td", {}, $("select", { class: "in", style: "max-width:150px", onchange: e => set(r.email, e.target.value) }, ["owner", "editor", "reviewer"].map(x => $("option", { value: x, selected: x === r.role }, x)))), $("td", { class: "d", style: "text-align:right" }, r.email === session.user?.email?.toLowerCase() ? "You" : $("button", { class: "btn o d", onclick: async () => { if (!confirm("Remove " + r.email + " from the team?")) return; try { await rpc("admin_remove_member", { member: r.email }); team(); } catch (x) { msg.hidden = false; msg.className = "msg err"; msg.textContent = x.message; } } }, "Remove")))))),
+    $("div", { class: "w", style: "margin-top:14px" }, $("h2", { style: "margin-bottom:10px" }, "Add someone"), $("p", { class: "d", style: "margin-bottom:10px" }, "They create an account in the app or sign in here once first, then you add their email. Owners change everything, editors change content, reviewers only read."), $("div", { class: "bar" }, email, rsel, $("button", { class: "btn", onclick: () => email.value.trim() && set(email.value, rsel.value) }, "Add"))));
+});
+
+// ---------- Visa rules ----------
+const visas = () => { setTitle("Visa rules"); shell("Visa rules", "Waiting for your table", $("div", { class: "w" }, $("p", {}, "Your visa table has not been added yet, so there are no rules to show and nothing made up appears here."), $("ul", { class: "ul" }, $("li", {}, "When you send the table (CSV), it will be imported with a preview first, with the source and date kept on every row."), $("li", {}, "The app keeps its checked Maldivian-passport records until then.")))); };
+
+// ---------- Health ----------
+const health = guard(async () => {
+  setTitle("Health & integrations"); view.replaceChildren($("p", { class: "d" }, "Checking…"));
+  const t0 = performance.now(); await rpc("my_admin_role"); const ms = Math.round(performance.now() - t0);
+  const storage = await fetch(photoUrl("none")).then(r => r.status < 500).catch(() => false);
+  const row = (n, ok, d) => $("div", { class: "row" }, $("span", { class: "st " + (ok === true ? "published" : ok === false ? "archived" : "") }, n), $("span", { class: "n d", style: "font-weight:400" }, d));
+  shell("Health & integrations", "Checked just now", $("div", { class: "w" }, row("Database", true, "Answered in " + ms + " ms"), row("Photo storage", storage, storage ? "Reachable" : "Not reachable"), row("Sign-in", true, "You are signed in"), row("App Store and Google Play sales", null, "Not connected"), row("Google Maps usage", null, "Not connected to this panel"), row("App analytics", null, "Not collected yet")));
+});
+
+// ---------- pages waiting for a data source ----------
+const NEEDS = {
+  analytics: ["Analytics", "The app does not send usage events yet, so there is nothing to chart.", ["Add privacy-safe events to the app (opens, trips created, places saved)", "Then growth, retention and funnel charts appear here, each with a table and export"]],
+  subscribers: ["Subscribers", "Payments are being added to the app (RevenueCat). Until the first purchase exists there is nothing to list.", ["Create the RevenueCat account and connect App Store and Google Play", "Purchases are then copied into your own database, and this page lists subscribers, trials, renewals and churn"]],
+  revenue: ["Revenue", "Revenue needs purchase records and the stores' sales reports.", ["Connect payments (see Subscribers)", "Sponsored event fees you type in under Events & ads are shown there today, separate from in-app sales"]],
+  plans: ["Plans & entitlements", "Plans: Free, Monthly $4.99, Annual $39.99, Trip Pass $7.99 per trip.", ["The matrix of what each plan unlocks is built together with the payments", "Store prices stay controlled in App Store Connect and Google Play"]],
+  placements: ["Featured placements", "Paid resort positions are the next build here, with scheduling, the Sponsored label and a delivery report.", ["Needs the app to read placements and report views, which is not built yet", "Events & ads covers sponsored events in the meantime"]],
+  trips: ["Trips & bookings", "Trip counts are on Overview. Detail pages avoid private itinerary text on purpose.", ["Imported-booking health arrives with the booking import work"]],
+  pass: ["Passport & rewards", "Stamp sets and reward rules live in the app today.", ["Moving them here comes after places and Explore are connected to the app"]],
+  notifications: ["Notifications", "Sending messages to travellers needs push set up in the app first.", ["Push notifications are not enabled yet"]],
+  config: ["App configuration", "Remote switches for features and paywall tests.", ["Planned with the paywall: copy, benefit order, rollout"]],
+  support: ["Support", "There is no support inbox yet.", ["Choose where travellers write (an email address or in-app form) and this page becomes the inbox"]],
+  tasks: ["Tasks & approvals", "Anything waiting for a decision will queue here.", ["Places in review show on Overview under Needs attention"]],
+  imports: ["Imports & exports", "Bulk import with a preview before anything changes.", ["Starts with your visa table"]],
+  settings: ["Settings", "Environment, reporting currency and time zone.", ["Everything is on one live database today, with no separate test copy"]]
+};
+const needs = id => { const [t, d, l] = NEEDS[id]; setTitle(t); shell(t, "Not connected", $("div", { class: "w" }, $("p", {}, d), $("p", { class: "k", style: "margin-top:14px" }, "What it needs"), $("ul", { class: "ul" }, l.map(x => $("li", {}, x))))); };
+const PAGES = { users, events, explore, media, team, visas, health };
+
+// ---------- router ----------
+async function route() {
+  if (!session) return signIn();
+  const who = document.getElementById("who"); who.hidden = false; who.textContent = session.user?.email || "";
+  document.getElementById("out").hidden = false;
+  try {
+    role ||= await rpc("my_admin_role");
+    if (!role) { drawSide(""); setTitle("Not allowed"); view.replaceChildren($("div", { class: "login" }, $("div", { class: "w" }, $("h1", {}, "Not allowed"), $("p", {}, "This email is signed in but is not on the Chapters team.")))); return; }
+    const [id0, sub0] = (location.hash.slice(1) || "overview").split("/"), sub = sub0 && decodeURIComponent(sub0), id = ({ visa: "visas" }[id0] || id0); drawSide(id);
+    if (id === "overview") await overview(); else if (id === "places") await (sub === "app" ? appCatalog() : sub ? placeEditor(sub) : placesList()); else if (id === "activity") await activity(); else if (PAGES[id]) await PAGES[id](); else if (NEEDS[id]) needs(id); else await overview();
+  } catch (e) { role = null; if (/JWT|Signed out/i.test(e.message)) { save(null); return signIn(e.message); } view.replaceChildren($("div", { class: "wrap" }, $("div", { class: "msg err" }, e.message, " If this says a function or table does not exist, the database update (migration 0007) has not been applied yet."))); }
+}
+addEventListener("hashchange", route);
+fromLink().then(route);
+</script>
+</body>
+</html>
