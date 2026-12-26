@@ -115,6 +115,7 @@ const canEdit = () => role === "owner" || role === "editor";
 const NAV = [["overview", "Overview"], ["analytics", "Analytics"],
   ["#", "Business"], ["users", "Users"], ["subscribers", "Subscribers"], ["revenue", "Revenue"], ["plans", "Plans & entitlements"],
   ["#", "Content"], ["places", "Places"], ["geo", "Countries & cities"], ["explore", "Explore"], ["placements", "Featured placements"], ["media", "Media"], ["events", "Events & ads"], ["visas", "Visa rules"],
+  ["#", "Community"], ["connect", "Connect"],
   ["#", "Product"], ["trips", "Trips & bookings"], ["pass", "Passport & rewards"], ["notifications", "Notifications"], ["config", "App configuration"],
   ["#", "Workspace"], ["support", "Support"], ["team", "Team"], ["tasks", "Tasks & approvals"], ["activity", "Activity"],
   ["#", "System"], ["health", "Health & integrations"], ["imports", "Imports & exports"], ["settings", "Settings"]];
@@ -144,6 +145,9 @@ const notConnected = (title, what, setup) => $("div", { class: "w nc" }, $("div"
 async function overview() {
   setTitle("Overview"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
   const o = await rpc("admin_overview"), p = o.places || {};
+  let pur = null; try { pur = await loadPurchases(); } catch (e) { /* payments not set up */ }
+  const realP = pur ? pur.rows.filter(r => r.sandbox !== true) : [];
+  const card2 = (k, v, d) => $("div", { class: "w" }, $("div", { class: "k" }, k), $("div", { class: "big" }, fmt(v)), $("div", { class: "d" }, d));
   const card = (k, v, d) => $("div", { class: "w c3" }, $("div", { class: "k" }, k), $("div", { class: "big" }, fmt(v)), $("div", { class: "d" }, d));
   const attn = [["Published places without a photo", o.published_without_photo, "places"], ["Places waiting for review", p.in_review || 0, "places"], ["Draft places", p.draft || 0, "places"]];
   view.replaceChildren($("div", { class: "wrap" },
@@ -153,8 +157,8 @@ async function overview() {
       $("div", { class: "w c7" }, $("h2", { style: "margin-bottom:12px" }, "Needs attention"), attn.map(([l, n, to]) => $("div", { class: "row", style: "cursor:pointer", onclick: () => location.hash = to }, l, $("span", { class: "n" }, fmt(n)), "›"))),
       $("div", { class: "w c5" }, $("h2", { style: "margin-bottom:12px" }, "Team"), $("div", { class: "big" }, o.team), $("div", { class: "d" }, "people can sign in here. You are " + role + "."))),
     $("div", { class: "grid" },
-      $("div", { class: "c4" }, notConnected("Subscribers", "Tracking starts when payments are added to the app.", "Set up payments")),
-      $("div", { class: "c4" }, notConnected("Revenue", "Needs App Store and Google Play sales reports.", "Connect stores")),
+      $("div", { class: "c4" }, pur ? $("a", { href: "#subscribers", style: "display:block" }, card2("Subscribers", realP.filter(r => r.product !== "trip_pass" && r.state === "Active").length, "Active Pro plans. " + (realP.filter(r => r.product === "trip_pass" && r.state === "Paid").length) + " Trip Passes sold")) : notConnected("Subscribers", "Tracking starts when payments are added to the app.", "Set up payments")),
+      $("div", { class: "c4" }, notConnected("Revenue", "Estimates are on the Revenue page. Exact figures need the stores' sales reports.", "Open Revenue")),
       $("div", { class: "c4" }, notConnected("Active users", "Needs app analytics events, which are not collected yet.", "Plan analytics")))));
 }
 
@@ -557,6 +561,48 @@ const health = guard(async () => {
   shell("Health & integrations", "Checked just now", $("div", { class: "w" }, row("Database", true, "Answered in " + ms + " ms"), row("Photo storage", storage, storage ? "Reachable" : "Not reachable"), row("Sign-in", true, "You are signed in"), row("App Store and Google Play sales", null, "Not connected"), row("Google Maps usage", null, "Not connected to this panel"), row("App analytics", null, "Not collected yet")));
 });
 
+// ---------- Connect: reports, photos and the switch ----------
+const REASONS = { spam: "Spam", harassment: "Harassment", hate: "Hate", sexual: "Sexual content", danger: "Danger", scam: "Scam", underage: "Under 18", fake: "Not who they say", other: "Something else" };
+const say = x => REASONS[x] || String(x || "").replace(/_/g, " ");
+async function connectPhoto(path) {   // private pictures: fetched with the moderator's own sign-in
+  const r = await fetch(URL_ + "/storage/v1/object/authenticated/connect/" + path, { headers: { apikey: ANON, Authorization: "Bearer " + await token() } });
+  return r.ok ? URL.createObjectURL(await r.blob()) : null;
+}
+const connect = guard(async () => {
+  setTitle("Connect"); view.replaceChildren($("p", { class: "d" }, "Loading…"));
+  const [o, reports, photos, appeals, meetups, words] = await Promise.all([rpc("connect_mod_overview"), rpc("connect_mod_reports"), rpc("connect_mod_photos"), rpc("connect_mod_appeals"), rpc("connect_mod_meetups"), rest("connect_words?select=phrase&order=phrase.asc")]);
+  const msg = $("div", { class: "msg err", hidden: true });
+  const act = (sure, fn) => async () => { if (sure && !confirm(sure)) return; try { await fn(); await connect(); } catch (x) { msg.hidden = false; msg.textContent = x.message; msg.scrollIntoView({ block: "center" }); } };
+  const b = (l, fn, c = "btn o") => $("button", { class: c, style: "padding:4px 12px", onclick: fn }, l);
+  const box = (t, ...kids) => $("div", { class: "w", style: "margin-bottom:14px" }, $("h2", { style: "margin-bottom:10px" }, t), ...kids);
+  const card = (k, v, d) => $("div", { class: "w c3" }, $("div", { class: "k" }, k), $("div", { class: "big" }, fmt(v)), $("div", { class: "d" }, d));
+  const side = (...kids) => $("span", { style: "margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end" }, ...kids);
+
+  const open = async (r, where) => {
+    if (where.childNodes.length) return where.replaceChildren();
+    let f; try { f = await rpc("connect_mod_report", { which: r.id }); } catch (x) { msg.hidden = false; msg.textContent = x.message; return; }
+    const why = $("input", { class: "in", placeholder: "Reason they will read (needed for a warning or suspension)", maxlength: 300 });
+    const decide = (what, days, sure) => act(sure, () => { if ((what === "warn" || what === "suspend") && !why.value.trim()) throw new Error("Write the reason first."); return rpc("connect_mod_decide", { which: r.id, what, why: why.value.trim() || null, days: days ?? null }); });
+    const e = f.evidence, lines = Array.isArray(e) ? e.map(m => $("p", { style: m.reported ? "font-weight:700" : "" }, (m.from_reported ? "Reported person: " : "Someone else: ") + (m.body || "[" + m.kind + "]"))) : Object.entries(e || {}).filter(([k, v]) => v && k !== "photo" && k !== "cover").map(([k, v]) => $("p", {}, $("span", { class: "d" }, k + ": "), v));
+    where.replaceChildren($("div", { style: "padding:4px 0 16px;display:grid;gap:8px" }, f.note && $("p", {}, $("span", { class: "d" }, "What the reporter wrote: "), f.note), ...lines,
+      f.history.length > 0 && $("p", { class: "d" }, "Before: " + f.history.map(h => h.kind + " on " + new Date(h.at).toLocaleDateString()).join(", ")), why,
+      $("div", { class: "bar", style: "margin:0" }, b("Nothing wrong", decide("dismiss")), b("Take it down", decide("remove", null, "Take this down?")), b("Take down and warn", decide("warn", null, "Take this down and warn them?")), b("Suspend 7 days", decide("suspend", 7, "Suspend them for 7 days?")), b("Suspend for good", decide("suspend", null, "Suspend them for good?"), "btn o d"))));
+  };
+  const face = p => { const i = $("img", { alt: "", style: "width:100%;height:190px;object-fit:contain" }); connectPhoto(p.path).then(u => { if (u) i.src = u; else i.alt = "The file did not arrive"; }, () => {}); return $("div", { class: "ph" }, i, $("div", {}, $("span", { class: "d" }, p.purpose + ", " + ago(p.at)), $("div", { style: "display:flex;gap:6px;margin-top:6px" }, b("Allow", act("", () => rpc("connect_mod_photo", { which: p.id, fine: true }))), b("Refuse", act("", () => rpc("connect_mod_photo", { which: p.id, fine: false })), "btn o d")))); };
+  const word = $("input", { class: "in", placeholder: "A word or phrase nobody may post", maxlength: 60 });
+  const s = o.settings;
+
+  shell("Connect", s.enabled ? "Open to everyone" : "Closed, " + s.testers.length + (s.testers.length === 1 ? " tester" : " testers"), msg,
+    $("div", { class: "grid" }, card("Open reports", o.reports_open, o.oldest_report ? "Oldest: " + ago(o.oldest_report) : "Nothing waiting"), card("Photos to look at", o.photos_held, "Nobody else sees them yet"), card("Profiles", o.profiles, fmt(o.active_7d) + " active in 7 days"), card("Connects coming up", o.meetups_coming, fmt(o.connections) + " connections between people")),
+    box("Reports", ...(reports.length ? reports.flatMap(r => { const more = $("div"); return [$("div", { class: "row", style: "cursor:pointer", onclick: () => open(r, more) }, $("b", {}, r.person || "Someone who left"), $("span", { class: "d" }, (r.kind === "meetup" ? "Connect" : r.kind) + " · " + say(r.reason) + " · " + ago(r.at)), r.others > 0 && $("span", { class: "chip" }, r.others + " more about them"), r.on_hold && $("span", { class: "chip" }, "Hidden for now"), side("Open")), more]; }) : [empty("No open reports.")])),
+    box("Photos to look at", photos.length ? $("div", { class: "photos", style: "grid-template-columns:repeat(auto-fill,minmax(190px,1fr))" }, photos.map(face)) : empty("No photos waiting.")),
+    box("Appeals", ...(appeals.length ? appeals.map(a => $("div", { class: "row" }, $("div", {}, $("b", {}, a.person || "Someone who left"), $("div", { class: "d" }, a.kind + ": " + (a.reason || "")), $("div", {}, a.appeal)), side(...[["Accept", true], ["Refuse", false]].map(([l, accept]) => b(l, () => { const answer = prompt("What should they read?"); if (answer?.trim()) act("", () => rpc("connect_mod_appeal", { which: a.id, accept, answer: answer.trim() }))(); }))))) : [empty("No appeals.")])),
+    box("Connects", ...(meetups.length ? meetups.map(m => $("div", { class: "row" }, $("div", {}, $("b", {}, m.title), $("div", { class: "d" }, [m.city.split("|")[1], new Date(m.starts_at).toLocaleString(), "by " + (m.host || "someone who left"), m.going + " of " + m.places].join(" · "))), side($("span", { class: "chip" }, m.taken_down ? "Taken down" : m.state), !m.taken_down && m.state !== "cancelled" && b("Take down", act("Take down “" + m.title + "”? Everyone going is told it is cancelled.", () => rpc("connect_mod_take_down", { which: m.id })), "btn o d")))) : [empty("Nobody has hosted a Connect yet.")])),
+    box("Words nobody may post", $("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" }, words.map(w => $("button", { class: "chip", title: "Remove", onclick: act("Allow “" + w.phrase + "” again?", () => rest("connect_words?phrase=eq." + encodeURIComponent(w.phrase), { method: "DELETE" })) }, w.phrase + "  ×"))), $("div", { class: "bar", style: "margin:0" }, word, $("button", { class: "btn", onclick: act("", () => { const p = word.value.trim().toLowerCase(); if (p.length < 2) throw new Error("Two letters at least."); return rest("connect_words", { method: "POST", body: JSON.stringify({ phrase: p }) }); }) }, "Add"))),
+    role === "owner" && box("Who can use Connect", $("p", { class: "d", style: "margin-bottom:12px" }, s.enabled ? "Everyone with an account can use it." : "Only the testers can use it. Nobody else sees that it exists."),
+      s.enabled ? b("Close Connect", act("Close Connect for everyone except the testers?", () => rpc("connect_mod_settings", { changes: { enabled: false } })), "btn o d") : b("Open to everyone", act("Open Connect to EVERY user of the app? Anyone will be able to join, message and host.", () => rpc("connect_mod_settings", { changes: { enabled: true } })))));
+});
+
 // ---------- pages waiting for a data source ----------
 const NEEDS = {
   analytics: ["Analytics", "The app does not send usage events yet, so there is nothing to chart.", ["Add privacy-safe events to the app (opens, trips created, places saved)", "Then growth, retention and funnel charts appear here, each with a table and export"]],
@@ -574,7 +620,7 @@ const NEEDS = {
   settings: ["Settings", "Environment, reporting currency and time zone.", ["Everything is on one live database today, with no separate test copy"]]
 };
 const needs = id => { const [t, d, l] = NEEDS[id]; setTitle(t); shell(t, "Not connected", $("div", { class: "w" }, $("p", {}, d), $("p", { class: "k", style: "margin-top:14px" }, "What it needs"), $("ul", { class: "ul" }, l.map(x => $("li", {}, x))))); };
-const PAGES = { subscribers, revenue, geo, users, events, explore, media, team, visas, health };
+const PAGES = { connect, subscribers, revenue, geo, users, events, explore, media, team, visas, health };
 
 // ---------- router ----------
 async function route() {
