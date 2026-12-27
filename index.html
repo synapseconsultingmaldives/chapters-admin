@@ -15,7 +15,7 @@ h1{font-style:italic;font-weight:800;letter-spacing:-.03em;font-size:28px}h2{fon
 aside{width:224px;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:1px;flex:none;overflow:auto}
 .brand{display:flex;align-items:center;gap:9px;padding:4px 10px 12px;font-weight:700;font-size:17px}.brand img{width:28px;height:28px;display:block}
 .nav{display:block;width:100%;padding:7px 10px;border-radius:9px;color:var(--t2);text-align:left}.nav:hover{background:var(--hov)}.nav.on{background:var(--act);color:var(--t);font-weight:600}
-.nav small{float:right;color:var(--m)}.sec{font-size:11px;color:var(--m);padding:14px 10px 4px;letter-spacing:.08em;text-transform:uppercase}
+.nav small{float:right;color:var(--m)}.sec.grp{display:flex;align-items:center;gap:6px;width:100%;text-align:left;cursor:pointer}.sec.grp:hover{color:var(--t2)}.car{width:10px;font-size:10px}.nav.sub{padding-left:26px;font-size:13.5px}.sec{font-size:11px;color:var(--m);padding:14px 10px 4px;letter-spacing:.08em;text-transform:uppercase}
 main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line);flex:none}.top .sp{flex:1}
 .pill{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:5px 12px;color:var(--t2);font-size:13px}
@@ -114,15 +114,26 @@ async function fromLink() {
 let role = null;
 const canEdit = () => role === "owner" || role === "editor";
 const NAV = [["overview", "Overview"], ["analytics", "Analytics"],
-  ["#", "Business"], ["users", "Users"], ["subscribers", "Subscribers"], ["revenue", "Revenue"], ["plans", "Plans & entitlements"], ["features", "Features"],
-  ["#", "Content"], ["places", "Places"], ["geo", "Countries & cities"], ["explore", "Explore"], ["placements", "Featured placements"], ["media", "Media"], ["events", "Events & ads"], ["visas", "Visa rules"],
+  ["#", "Business"], ["revenue", "Revenue"], ["subscribers", "Subscribers"], ["users", "Users"], ["features", "Features"], ["plans", "Plans & entitlements"],
+  ["#", "Content"], ["places", "Places"], ["geo", "Countries & cities", 1], ["explore", "Explore"], ["placements", "Featured placements", 1], ["events", "Events & ads"], ["media", "Media"], ["visas", "Visa rules"],
   ["#", "Community"], ["connect", "Connect"],
   ["#", "Product"], ["trips", "Trips & bookings"], ["pass", "Passport & rewards"], ["notifications", "Notifications"], ["config", "App configuration"],
   ["#", "Workspace"], ["support", "Support"], ["team", "Team"], ["tasks", "Tasks & approvals"], ["activity", "Activity"],
   ["#", "System"], ["health", "Health & integrations"], ["imports", "Imports & exports"], ["settings", "Settings"]];
-function drawSide(cur) {
-  document.getElementById("side").replaceChildren($("div", { class: "brand" }, $("img", { src: LOGO, alt: "" }), "Chapters Admin"),
-    ...NAV.map(([id, l]) => id === "#" ? $("p", { class: "sec" }, l) : $("button", { class: "nav" + (id === cur ? " on" : ""), onclick: () => { location.hash = id; } }, l)));
+const shut = () => { try { return new Set(JSON.parse(localStorage.getItem("chapters-nav-shut") || "[]")); } catch { return new Set(); } };
+function drawSide(cur, keep) {
+  const closed = shut(), side = document.getElementById("side");
+  const item = ([id, l, sub]) => $("button", { class: "nav" + (sub ? " sub" : "") + (id === cur ? " on" : ""), onclick: () => { location.hash = id; } }, l);
+  // top items before the first group have no heading
+  const top = [], groups = []; let g = null;
+  for (const [id, l, sub] of NAV) { if (id === "#") { g = { name: l, items: [] }; groups.push(g); } else (g ? g.items : top).push([id, l, sub]); }
+  side.replaceChildren($("div", { class: "brand" }, $("img", { src: LOGO, alt: "" }), "Chapters Admin"), ...top.map(item),
+    ...groups.flatMap(gr => {
+      if (!keep && gr.items.some(i => i[0] === cur) && closed.has(gr.name)) { closed.delete(gr.name); localStorage.setItem("chapters-nav-shut", JSON.stringify([...closed])); }
+      const open = !closed.has(gr.name);
+      const head = $("button", { class: "sec grp", "aria-expanded": String(open), onclick: () => { const c = shut(); c.has(gr.name) ? c.delete(gr.name) : c.add(gr.name); localStorage.setItem("chapters-nav-shut", JSON.stringify([...c])); drawSide(cur, true); } }, $("span", { class: "car" }, open ? "▾" : "▸"), gr.name);
+      return [head, ...(open ? gr.items.map(item) : [])];
+    }));
 }
 function setTitle(name, extra) { document.getElementById("crumb").replaceChildren($("b", {}, name), extra ? " / " + extra : ""); }
 
@@ -158,7 +169,7 @@ async function overview() {
       $("div", { class: "w c7" }, $("h2", { style: "margin-bottom:12px" }, "Needs attention"), attn.map(([l, n, to]) => $("div", { class: "row", style: "cursor:pointer", onclick: () => location.hash = to }, l, $("span", { class: "n" }, fmt(n)), "›"))),
       $("div", { class: "w c5" }, $("h2", { style: "margin-bottom:12px" }, "Team"), $("div", { class: "big" }, o.team), $("div", { class: "d" }, "people can sign in here. You are " + role + "."))),
     $("div", { class: "grid" },
-      $("div", { class: "c4" }, pur ? $("a", { href: "#subscribers", style: "display:block" }, card2("Subscribers", realP.filter(r => r.product !== "trip_pass" && r.state === "Active").length, "Active Pro plans. " + (realP.filter(r => r.product === "trip_pass" && r.state === "Paid").length) + " Trip Passes sold")) : notConnected("Subscribers", "Tracking starts when payments are added to the app.", "Set up payments")),
+      $("div", { class: "c4" }, pur ? $("a", { href: "#subscribers", style: "display:block;color:inherit;text-decoration:none" }, card2("Subscribers", realP.filter(r => r.product !== "trip_pass" && r.state === "Active").length, "Active Pro plans. " + (realP.filter(r => r.product === "trip_pass" && r.state === "Paid").length) + " Trip Passes sold")) : notConnected("Subscribers", "Tracking starts when payments are added to the app.", "Set up payments")),
       $("div", { class: "c4" }, notConnected("Revenue", "Estimates are on the Revenue page. Exact figures need the stores' sales reports.", "Open Revenue")),
       $("div", { class: "c4" }, notConnected("Active users", "Needs app analytics events, which are not collected yet.", "Plan analytics")))));
 }
